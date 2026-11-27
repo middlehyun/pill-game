@@ -1,0 +1,3634 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>알약 게임 - 스페셜 아케이드 에디션</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800&family=Jua&display=swap');
+
+    :root {
+      --bg-gradient: linear-gradient(165deg, #fff9ec 0%, #ffefd6 52%, #eaf6ec 100%);
+      --box-bg: rgba(255, 253, 247, 0.88);
+      --box-border: #d99b52;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      overscroll-behavior: none;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+      background: var(--bg-gradient);
+      color: #0f172a;
+      word-break: keep-all;
+      overflow-wrap: break-word;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .font-game {
+      font-family: 'Jua', 'Inter', sans-serif;
+    }
+
+    .bg-deco {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+    .bg-blob {
+      position: absolute;
+      border-radius: 999px;
+      filter: blur(48px);
+      opacity: 0.45;
+    }
+
+    #game-shell {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      height: 100dvh;
+      max-width: 1020px;
+      margin: 0 auto;
+      padding: max(8px, env(safe-area-inset-top)) 10px max(14px, env(safe-area-inset-bottom)) 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      gap: 7px;
+    }
+
+    #canvas-wrap {
+      position: relative;
+      flex: 1 1 auto;
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #game-canvas {
+      display: block;
+      touch-action: none;
+      border-radius: 26px 26px 34px 34px;
+      border: 5px solid var(--box-border);
+      box-shadow: 0 16px 36px rgba(105, 60, 20, 0.16), inset 0 0 30px rgba(255, 224, 178, 0.45);
+      background: linear-gradient(180deg, rgba(255, 254, 250, 0.92) 0%, rgba(255, 247, 232, 0.88) 100%);
+      transition: transform 0.06s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+    }
+
+    #game-canvas.fever-active {
+      border-color: #f59e0b;
+      box-shadow: 0 0 32px rgba(245, 158, 11, 0.85), inset 0 0 28px rgba(251, 146, 60, 0.35);
+    }
+
+    .hud-card {
+      background: rgba(255, 252, 245, 0.95);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 2px solid #e6b88a;
+      border-bottom-width: 4px;
+      box-shadow: 0 4px 10px rgba(105, 60, 20, 0.08);
+    }
+
+    .next-pod {
+      background: linear-gradient(145deg, #fffdf8 0%, #fef0d5 100%);
+      border: 2.5px solid #e2a462;
+      border-bottom-width: 4px;
+      box-shadow: 0 4px 12px rgba(130, 75, 20, 0.14), inset 0 2px 6px rgba(255, 255, 255, 0.9);
+    }
+
+    .btn-pill {
+      transition: transform 0.1s ease, background-color 0.15s ease, box-shadow 0.1s ease;
+    }
+    .btn-pill:active {
+      transform: translateY(2px) scale(0.96);
+    }
+
+    #screen-flash {
+      position: fixed;
+      inset: 0;
+      z-index: 42;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.28s ease-out;
+    }
+
+    #skill-unlock-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 45;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      opacity: 0;
+    }
+    #skill-unlock-card {
+      transform: scale(0.5);
+      transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.38s ease;
+    }
+    #skill-unlock-overlay.show {
+      opacity: 1;
+    }
+    #skill-unlock-overlay.show #skill-unlock-card {
+      transform: scale(1) translate(0, 0);
+      opacity: 1;
+    }
+    #skill-unlock-overlay.shrink #skill-unlock-card {
+      transform: scale(0.22) translate(120px, 240px);
+      opacity: 0;
+    }
+    #skill-unlock-card.special-card {
+      border-color: #f59e0b;
+      background: linear-gradient(150deg, #fffbeb 0%, #fef3c7 45%, #fce7f3 100%);
+      box-shadow: 0 0 45px rgba(245, 158, 11, 0.75), 0 18px 40px rgba(236, 72, 153, 0.4);
+    }
+
+    #skill-action-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 44;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      opacity: 0;
+      background: rgba(15, 23, 42, 0.22);
+      transition: opacity 0.28s ease;
+    }
+    #skill-action-overlay.show {
+      opacity: 1;
+    }
+    #skill-action-card {
+      transform: scale(0.72) translateY(10px);
+      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #skill-action-overlay.show #skill-action-card {
+      transform: scale(1) translateY(0);
+    }
+
+    @keyframes modal-pop {
+      0% { opacity: 0; transform: scale(0.82) translateY(18px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .animate-modal-pop {
+      animation: modal-pop 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .skill-btn {
+      position: relative;
+      transition: transform 0.12s ease, box-shadow 0.15s ease;
+    }
+    .skill-btn:active {
+      transform: scale(0.92);
+    }
+    .skill-btn.active-mode {
+      box-shadow: 0 0 0 3px #f43f5e, 0 6px 18px rgba(244, 63, 94, 0.45);
+      animation: pulse-ring 0.85s infinite;
+    }
+    .skill-btn.special-glow {
+      box-shadow: 0 0 14px rgba(245, 158, 11, 0.7);
+    }
+
+    @keyframes pulse-ring {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.08); }
+    }
+
+    @keyframes buff-pulse {
+      0%, 100% { box-shadow: 0 6px 20px rgba(139, 92, 246, 0.45); }
+      50% { box-shadow: 0 6px 28px rgba(236, 72, 153, 0.75); }
+    }
+    .buff-banner-active {
+      animation: buff-pulse 0.85s infinite;
+    }
+
+    #lever-arm {
+      transform-origin: bottom center;
+      transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    #lever-arm.pulled {
+      transform: scaleY(-0.65) translateY(-10px);
+    }
+    .reel-box {
+      transition: transform 0.15s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .reel-box.stopped {
+      border-color: #f59e0b;
+      box-shadow: 0 0 14px rgba(245, 158, 11, 0.55);
+      transform: scale(1.04);
+    }
+
+    /* Golden Capsule Floating & Open Animations */
+    @keyframes cap-float {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
+    }
+    .cap-float {
+      animation: cap-float 1.8s ease-in-out infinite;
+    }
+    .cap-float:nth-child(2) { animation-delay: 0.25s; }
+    .cap-float:nth-child(3) { animation-delay: 0.5s; }
+
+    .cap-opened {
+      animation: none !important;
+      transform: scale(1.08);
+    }
+
+    .modal-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .modal-scroll::-webkit-scrollbar-thumb {
+      background: rgba(56, 189, 248, 0.35);
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-deco">
+    <div class="bg-blob w-72 h-72 bg-amber-200 -top-16 -left-16"></div>
+    <div class="bg-blob w-80 h-80 bg-rose-200 top-1/3 -right-20"></div>
+    <div class="bg-blob w-72 h-72 bg-emerald-200 -bottom-16 left-1/4"></div>
+  </div>
+
+  <div id="screen-flash"></div>
+
+  <div id="game-shell">
+    <!-- Top HUD -->
+    <header class="w-full max-w-[520px] md:max-w-[940px] flex items-center justify-between gap-1 sm:gap-2 shrink-0 min-w-0">
+      <div class="bg-gradient-to-br from-[#4a2c18] via-[#5c3720] to-[#3d2312] border-2 border-[#e2a462] border-b-4 shadow-lg rounded-2xl px-2.5 sm:px-3.5 py-1 sm:py-1.5 flex flex-col justify-center min-w-[82px] sm:min-w-[112px] shrink-0">
+        <div class="flex items-baseline justify-between gap-2">
+          <span class="text-[8px] sm:text-[9px] font-extrabold uppercase tracking-wider text-amber-200 leading-none">점수</span>
+          <span class="text-[9px] sm:text-[10px] font-extrabold text-yellow-300 leading-none tabular-nums flex items-center gap-0.5"><span>👑</span><span id="best-val">0</span></span>
+        </div>
+        <div id="score-val" class="font-game text-xl sm:text-3xl leading-none text-white mt-0.5 drop-shadow tabular-nums">0</div>
+      </div>
+
+      <!-- Prominent NEXT Pill Pod -->
+      <div class="next-pod rounded-2xl px-2 sm:px-2.5 py-1 flex items-center gap-1.5 sm:gap-2 min-w-0 shrink">
+        <div class="flex flex-col items-start min-w-0">
+          <span class="px-1.5 py-0.5 rounded bg-rose-400 text-white text-[8px] font-extrabold tracking-wider leading-none mb-0.5">NEXT</span>
+          <span id="next-pill-name" class="text-[10px] sm:text-[11px] font-extrabold text-slate-800 leading-tight max-w-[50px] sm:max-w-[74px] truncate">미니 과립정</span>
+        </div>
+        <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-white/95 border-2 border-sky-200 flex items-center justify-center shadow-inner shrink-0">
+          <canvas id="next-canvas" width="64" height="64" class="w-6 h-6 sm:w-8 sm:h-8"></canvas>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1 shrink-0">
+        <button id="btn-evo" type="button" title="알약 도감" aria-label="알약 진화 도감 보기"
+          class="hud-card btn-pill rounded-xl px-1.5 h-9 sm:h-11 flex flex-col items-center justify-center">
+          <span class="text-xs sm:text-base leading-none">💊</span>
+          <span class="text-[8px] sm:text-[9px] font-extrabold text-sky-900 leading-none mt-0.5">알약도감</span>
+        </button>
+        <button id="btn-skill-guide" type="button" title="스킬 도감" aria-label="스킬 도감 보기"
+          class="hud-card btn-pill rounded-xl px-1.5 h-9 sm:h-11 flex flex-col items-center justify-center bg-violet-50 border-violet-200">
+          <span class="text-xs sm:text-base leading-none">📖</span>
+          <span class="text-[8px] sm:text-[9px] font-extrabold text-violet-900 leading-none mt-0.5">스킬도감</span>
+        </button>
+        <button id="btn-settings" type="button" title="게임 설정" aria-label="게임 설정 열기"
+          class="hud-card btn-pill rounded-xl w-8 h-9 sm:w-9 sm:h-11 flex items-center justify-center text-sm sm:text-base">
+          ⚙️
+        </button>
+      </div>
+    </header>
+
+    <!-- Player Info + Mobile 3-Row Compact TOP Leaderboard -->
+    <div class="w-full max-w-[520px] md:max-w-[940px] flex flex-col gap-1.5 shrink-0">
+      <div class="flex items-center justify-between gap-2 px-0.5">
+        <button id="btn-change-nick" type="button" class="text-[10px] sm:text-[11px] font-bold text-sky-900 bg-white/85 px-2.5 py-0.5 rounded-full border border-sky-200 flex items-center gap-1 shadow-sm shrink-0">
+          <span>👤</span><span id="hud-nickname">플레이어</span><span class="text-[9px] text-sky-600">변경</span>
+        </button>
+
+        <div id="next-skill-hint" class="text-[10px] sm:text-[11px] font-extrabold text-violet-700 bg-violet-50/90 px-2.5 py-0.5 rounded-full border border-violet-200 shadow-sm">
+          🎁 다음 랜덤 스킬까지 150점
+        </div>
+
+        <div id="target-hint-badge" class="hidden text-[10px] sm:text-[11px] font-extrabold text-white bg-rose-500 px-2.5 py-0.5 rounded-full shadow animate-pulse shrink-0">
+          제거할 알약 터치!
+        </div>
+      </div>
+
+      <button id="mobile-lb-card" type="button"
+        class="md:hidden w-full bg-white/90 border border-amber-300 rounded-xl px-2.5 py-1.5 shadow-sm text-left">
+        <div class="flex items-center justify-between text-[10px] font-extrabold text-amber-700 mb-0.5">
+          <span>🏆 실시간 TOP 랭킹</span>
+          <span id="mobile-my-rank" class="text-sky-700">내 순위: - · 전체보기 ›</span>
+        </div>
+        <div id="mobile-lb-rows" class="space-y-0.5 text-[10px] font-bold text-slate-700"></div>
+      </button>
+    </div>
+
+    <!-- Non-Overlapping Active Buff Timers (Never covers the dropper claw!) -->
+    <div class="w-full max-w-[520px] md:max-w-[640px] flex flex-col gap-1 shrink-0">
+      <div id="fever-banner" class="hidden buff-banner-active bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 text-white rounded-xl px-3 py-1 border-2 border-yellow-200 shadow-md">
+        <div class="flex items-center justify-between gap-2 mb-0.5">
+          <span class="font-game text-sm sm:text-base tracking-wide flex items-center gap-1">
+            🔥 점수 2배 피버!
+          </span>
+          <span id="fever-time-text" class="font-game text-base sm:text-lg text-yellow-200 leading-none">10.0초</span>
+        </div>
+        <div class="w-full h-1.5 bg-black/25 rounded-full overflow-hidden">
+          <div id="fever-progress-bar" class="h-full bg-yellow-300 rounded-full transition-all duration-75" style="width: 100%"></div>
+        </div>
+      </div>
+
+      <div id="active-buff-banner" class="hidden buff-banner-active bg-gradient-to-r from-violet-600 via-fuchsia-500 to-pink-500 text-white rounded-xl px-3 py-1 border-2 border-white shadow-md">
+        <div class="flex items-center justify-between gap-2 mb-0.5">
+          <span id="buff-label-text" class="font-game text-sm sm:text-base tracking-wide flex items-center gap-1">
+            🎯 동일 알약 소환!
+          </span>
+          <span id="buff-time-text" class="font-game text-base sm:text-lg text-yellow-200 leading-none">8.0초</span>
+        </div>
+        <div class="w-full h-1.5 bg-black/25 rounded-full overflow-hidden">
+          <div id="buff-progress-bar" class="h-full bg-yellow-300 rounded-full transition-all duration-75" style="width: 100%"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Stage -->
+    <div class="w-full max-w-[520px] md:max-w-[940px] flex-1 min-h-0 flex flex-col md:flex-row items-center justify-center gap-2 md:gap-4">
+      <aside id="live-leaderboard-panel"
+        class="hidden md:flex md:w-52 md:self-start bg-white/92 backdrop-blur-md border-2 border-amber-300 rounded-2xl p-3 shadow-md shrink-0 flex-col cursor-pointer">
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <span class="text-xs font-extrabold text-amber-700 flex items-center gap-1">
+            <span>🏆</span><span>TOP 5 랭킹</span>
+          </span>
+          <span id="live-my-rank" class="text-[10px] font-extrabold text-sky-700 bg-sky-50 px-2 py-0.5 rounded-full border border-sky-200">내 순위: -</span>
+        </div>
+        <div id="live-lb-list" class="space-y-1.5"></div>
+      </aside>
+
+      <main id="canvas-wrap" class="flex-1 w-full h-full">
+        <canvas id="game-canvas"></canvas>
+
+
+      </main>
+
+      <aside id="skill-dock-wrap" class="w-full md:w-28 md:self-center shrink-0 flex items-center justify-center py-0.5">
+        <div id="skill-dock" class="flex flex-row flex-wrap md:justify-center gap-1.5 items-center justify-center min-h-[42px]"></div>
+      </aside>
+    </div>
+
+    <!-- Bottom Bar: 11-Pill Evolution Bar + Restart Button -->
+    <footer class="w-full max-w-[520px] md:max-w-[660px] flex items-stretch gap-1.5 mb-1 shrink-0">
+      <div id="evo-footer" role="button" tabindex="0" aria-label="알약 진화 도감 보기"
+        class="flex-1 min-w-0 bg-[#4a2c18]/92 border-2 border-[#e2a462] border-b-4 rounded-2xl px-2 sm:px-2.5 py-1.5 flex items-center gap-1 sm:gap-1.5 shadow-md cursor-pointer">
+        <span class="text-[10px] font-extrabold text-amber-200 shrink-0 pl-0.5">진화</span>
+        <div id="evo-strip" class="grid grid-cols-11 gap-0.5 items-center flex-1 min-w-0"></div>
+      </div>
+      <button id="btn-restart-bottom" type="button" title="다시 시작" aria-label="다시 시작"
+        class="hud-card btn-pill rounded-2xl w-10 sm:w-11 flex items-center justify-center text-base sm:text-lg font-extrabold text-sky-900 shrink-0">
+        ↻
+      </button>
+    </footer>
+  </div>
+
+  <!-- Skill Unlock Big Pop Overlay -->
+  <div id="skill-unlock-overlay">
+    <div id="skill-unlock-card" class="bg-white border-4 border-sky-400 rounded-3xl px-7 py-5 text-center shadow-2xl w-[86%] max-w-[320px]">
+      <div id="unlock-badge-text" class="text-sm font-extrabold tracking-wide text-sky-600 mb-1.5">스킬 획득!</div>
+      <div id="unlock-icon" class="text-6xl mb-2">✨</div>
+      <div id="unlock-name" class="font-game text-2xl text-slate-900 leading-snug">스킬 이름</div>
+    </div>
+  </div>
+
+  <!-- High-Readability Bright Center Skill Action Popup -->
+  <div id="skill-action-overlay">
+    <div id="skill-action-card" class="bg-white border-4 border-sky-400 rounded-3xl px-6 py-5 text-center shadow-2xl w-[88%] max-w-[340px] flex flex-col items-center">
+      <canvas id="action-pill-canvas" width="96" height="96" class="w-20 h-20 sm:w-24 sm:h-24 mb-2 hidden"></canvas>
+      <div id="action-emoji" class="text-5xl mb-2">✨</div>
+      <div id="action-title" class="font-game text-xl sm:text-2xl text-slate-900 leading-snug">스킬 발동!</div>
+      <div id="action-sub" class="text-xs sm:text-sm font-bold text-slate-600 mt-1.5 leading-relaxed">설명</div>
+    </div>
+  </div>
+
+  <!-- Special 1: Pachinko Modal -->
+  <div id="pachinko-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/75 backdrop-blur-md p-3">
+    <div class="animate-modal-pop bg-gradient-to-b from-amber-300 via-yellow-400 to-amber-500 p-1.5 rounded-[30px] shadow-2xl w-full max-w-sm">
+      <div class="bg-gradient-to-b from-slate-900 via-indigo-950 to-slate-900 rounded-[26px] p-4 sm:p-5 text-center text-white relative">
+        <div class="inline-block px-3 py-0.5 rounded-full bg-gradient-to-r from-amber-400 to-pink-500 text-slate-950 text-[10px] font-extrabold tracking-widest uppercase mb-1">
+          ✨ SPECIAL SKILL ✨
+        </div>
+        <h2 class="font-game text-2xl sm:text-3xl text-yellow-300 leading-tight">럭키 알약 파칭코</h2>
+        <p class="text-[11px] font-bold text-indigo-200 mb-3">오른쪽 레버를 터치해 당기세요!</p>
+
+        <div id="pachinko-marquee" class="flex items-center justify-center gap-2.5 bg-slate-800/95 border-4 border-amber-400 rounded-2xl p-3 mb-3 shadow-inner transition-colors">
+          <div class="flex items-center gap-2 flex-1 justify-center">
+            <div id="reel-box-0" class="reel-box w-20 h-24 bg-white rounded-xl border-4 border-slate-300 flex items-center justify-center shadow-inner overflow-hidden">
+              <canvas id="reel-canvas-0" width="72" height="96" class="w-20 h-24"></canvas>
+            </div>
+            <div id="reel-box-1" class="reel-box w-20 h-24 bg-white rounded-xl border-4 border-slate-300 flex items-center justify-center shadow-inner overflow-hidden">
+              <canvas id="reel-canvas-1" width="72" height="96" class="w-20 h-24"></canvas>
+            </div>
+            <div id="reel-box-2" class="reel-box w-20 h-24 bg-white rounded-xl border-4 border-slate-300 flex items-center justify-center shadow-inner overflow-hidden">
+              <canvas id="reel-canvas-2" width="72" height="96" class="w-20 h-24"></canvas>
+            </div>
+          </div>
+
+          <button id="pachinko-lever-btn" type="button" title="레버 당기기" aria-label="파칭코 레버 당기기"
+            class="w-12 h-24 flex flex-col items-center justify-end pb-1 shrink-0 cursor-pointer group">
+            <div id="lever-arm" class="flex flex-col items-center">
+              <div class="w-8 h-8 rounded-full bg-gradient-to-br from-rose-400 to-rose-600 border-2 border-white shadow-lg group-hover:scale-110 transition-transform flex items-center justify-center text-[9px] font-extrabold text-white">당김</div>
+              <div class="w-2.5 h-10 bg-gradient-to-r from-slate-200 to-slate-400 rounded-full"></div>
+            </div>
+            <div class="w-7 h-3.5 bg-slate-500 rounded-md border border-slate-300"></div>
+          </button>
+        </div>
+
+        <div id="pachinko-status" class="min-h-[42px] flex flex-col items-center justify-center bg-slate-800/70 rounded-xl px-3 py-2 border border-indigo-500/40">
+          <div class="text-xs font-extrabold text-yellow-200">레버를 눌러 3개 알약을 맞춰보세요!</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Special 2: Swipe Roulette Modal -->
+  <div id="roulette-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/75 backdrop-blur-md p-3">
+    <div class="animate-modal-pop bg-gradient-to-b from-pink-400 via-purple-500 to-indigo-600 p-1.5 rounded-[30px] shadow-2xl w-full max-w-sm">
+      <div class="bg-slate-900 rounded-[26px] p-4 sm:p-5 text-center text-white">
+        <div class="inline-block px-3 py-0.5 rounded-full bg-gradient-to-r from-pink-400 to-amber-300 text-slate-950 text-[10px] font-extrabold tracking-widest uppercase mb-1">
+          ✨ SPECIAL SKILL ✨
+        </div>
+        <h2 class="font-game text-2xl sm:text-3xl text-pink-300 leading-tight">행운의 알약 룰렛</h2>
+        <p class="text-[11px] font-bold text-purple-200 mb-2">룰렛을 손가락으로 휙 스와이프하거나 버튼을 누르세요!</p>
+
+        <div class="relative flex items-center justify-center my-2">
+          <!-- Top Pointer -->
+          <div class="absolute -top-2 z-10 w-0 h-0 border-l-[12px] border-l-transparent border-r-[12px] border-r-transparent border-t-[22px] border-t-yellow-300 drop-shadow-lg"></div>
+          <canvas id="roulette-canvas" width="260" height="260" class="w-60 h-60 rounded-full touch-none cursor-grab active:cursor-grabbing shadow-2xl"></canvas>
+        </div>
+
+        <div id="roulette-status" class="min-h-[42px] flex flex-col items-center justify-center bg-slate-800/80 rounded-xl px-3 py-1.5 mt-2 border border-pink-400/40">
+          <div class="text-xs font-extrabold text-yellow-200">손가락으로 룰렛을 휙 스와이프하세요!</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Special 3: Golden Capsule 3-Pick Modal (Sick Child Theme!) -->
+  <div id="capsule-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/75 backdrop-blur-md p-3">
+    <div class="animate-modal-pop bg-gradient-to-b from-yellow-300 via-amber-400 to-orange-500 p-1.5 rounded-[30px] shadow-2xl w-full max-w-sm">
+      <div class="bg-gradient-to-b from-slate-900 via-amber-950/90 to-slate-900 rounded-[26px] p-4 sm:p-5 text-center text-white">
+        <div class="inline-block px-3 py-0.5 rounded-full bg-yellow-300 text-slate-950 text-[10px] font-extrabold tracking-widest uppercase mb-1">
+          ✨ SPECIAL SKILL ✨
+        </div>
+        <h2 class="font-game text-2xl sm:text-3xl text-yellow-300 leading-tight">황금 캡슐 뽑기</h2>
+        <p class="text-[11px] font-bold text-amber-200 mb-3">아픈 아이에게 먹일 황금 약 1개를 골라주세요!</p>
+
+        <div id="capsule-choices" class="grid grid-cols-3 gap-2.5 my-2">
+          <button type="button" data-cap="0" class="cap-btn cap-float flex flex-col items-center bg-slate-800/80 border-2 border-amber-300/70 rounded-2xl p-2.5 hover:border-yellow-200 shadow-lg"></button>
+          <button type="button" data-cap="1" class="cap-btn cap-float flex flex-col items-center bg-slate-800/80 border-2 border-amber-300/70 rounded-2xl p-2.5 hover:border-yellow-200 shadow-lg"></button>
+          <button type="button" data-cap="2" class="cap-btn cap-float flex flex-col items-center bg-slate-800/80 border-2 border-amber-300/70 rounded-2xl p-2.5 hover:border-yellow-200 shadow-lg"></button>
+        </div>
+
+        <!-- Sick Child Reaction Stage -->
+        <div id="child-stage" class="mt-3 bg-slate-800/90 border-2 border-amber-400/50 rounded-2xl p-3 flex items-center gap-3 text-left">
+          <div id="child-avatar" class="w-16 h-16 rounded-2xl bg-sky-100 border-2 border-white flex items-center justify-center text-4xl shrink-0 shadow">
+            🤒
+          </div>
+          <div class="min-w-0 flex-1">
+            <div id="child-speech-title" class="font-game text-base text-yellow-200 leading-tight">콜록콜록... 너무 아파요!</div>
+            <div id="child-speech-sub" class="text-[11px] font-bold text-slate-300 mt-0.5 leading-snug">효과 좋은 황금 캡슐을 골라주세요</div>
+          </div>
+        </div>
+
+        <div id="capsule-status" class="hidden"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Special 4: Medicine Pouch Scissor Timing Modal -->
+  <div id="pouch-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/75 backdrop-blur-md p-3">
+    <div class="animate-modal-pop bg-gradient-to-b from-emerald-300 via-teal-400 to-cyan-500 p-1.5 rounded-[30px] shadow-2xl w-full max-w-sm">
+      <div class="bg-slate-900 rounded-[26px] p-4 sm:p-5 text-center text-white">
+        <div class="inline-block px-3 py-0.5 rounded-full bg-emerald-300 text-slate-950 text-[10px] font-extrabold tracking-widest uppercase mb-1">
+          ✨ SPECIAL SKILL ✨
+        </div>
+        <h2 class="font-game text-2xl sm:text-3xl text-emerald-300 leading-tight">🧧 약봉투 뜯기</h2>
+        <p class="text-[11px] font-bold text-teal-100 mb-2">가위가 황금 절취선에 왔을 때 정확히 눌러 뜯으세요!</p>
+
+        <div class="flex items-center justify-center my-1">
+          <canvas id="pouch-canvas" width="280" height="240" class="w-[260px] h-[222px] rounded-2xl bg-slate-800/90 border-2 border-emerald-400/60 cursor-pointer touch-none"></canvas>
+        </div>
+
+        <div id="pouch-status" class="min-h-[40px] flex flex-col items-center justify-center bg-slate-800/80 rounded-xl px-3 py-1.5 my-2 border border-emerald-400/40">
+          <div class="text-xs font-extrabold text-emerald-200">타이밍을 맞춰 봉투를 깔끔하게 뜯어보세요!</div>
+        </div>
+
+        <button id="btn-cut-pouch" type="button"
+          class="btn-pill w-full py-3 rounded-2xl bg-gradient-to-b from-emerald-400 to-teal-500 text-slate-950 font-game text-xl shadow-lg border-2 border-emerald-200">
+          ✂️ 지금 자르기!
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Nickname Entry Modal -->
+  <div id="nickname-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/55 backdrop-blur-sm p-4">
+    <div class="bg-[#fffdf7] border-4 border-[#d99b52] rounded-3xl p-6 w-full max-w-xs text-center shadow-2xl animate-modal-pop">
+      <div class="text-4xl mb-1">💊</div>
+      <h1 class="font-game text-3xl text-slate-900 mb-1">알약 게임</h1>
+      <p class="text-xs text-slate-500 mb-4">리더보드에 기록될 닉네임을 입력해주세요</p>
+
+      <input id="input-nickname" type="text" maxlength="12" placeholder="닉네임 (예: 알약왕)"
+        class="w-full px-4 py-3 rounded-2xl border-2 border-sky-200 focus:border-sky-500 outline-none text-center font-bold text-slate-800 mb-3 bg-sky-50/50" />
+
+      <button id="btn-start-game" type="button"
+        class="btn-pill w-full py-3 rounded-2xl bg-gradient-to-b from-amber-400 to-amber-500 text-[#4a2c18] font-game text-xl shadow-md border-2 border-b-4 border-amber-600">
+        게임 시작하기
+      </button>
+    </div>
+  </div>
+
+  <!-- Full Leaderboard Modal -->
+  <div id="leaderboard-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-900/55 backdrop-blur-sm p-4">
+    <div class="bg-white border-4 border-amber-400 rounded-3xl p-5 w-full max-w-sm shadow-2xl max-h-[85dvh] flex flex-col animate-modal-pop">
+      <div class="flex items-center justify-between mb-2">
+        <div>
+          <h2 class="font-game text-2xl text-slate-900 leading-tight">🏆 실시간 리더보드</h2>
+          <p id="lb-mode-label" class="text-[11px] font-bold text-amber-600">로컬 저장 모드</p>
+        </div>
+        <button id="btn-close-lb" type="button" class="w-8 h-8 rounded-full bg-slate-100 text-slate-700 font-bold">✕</button>
+      </div>
+
+      <div id="lb-list" class="space-y-2 overflow-y-auto modal-scroll pr-1 flex-1 my-2"></div>
+
+      <button id="btn-refresh-lb" type="button" class="btn-pill w-full py-2.5 rounded-xl bg-amber-400 text-amber-950 font-game text-base">
+        새로고침
+      </button>
+    </div>
+  </div>
+
+  <!-- Rich Arcade Game Over Modal -->
+  <div id="gameover-modal" class="fixed inset-0 z-30 hidden items-center justify-center bg-slate-900/65 backdrop-blur-md p-4">
+    <div class="animate-modal-pop relative bg-gradient-to-b from-[#fffdf7] via-amber-50/60 to-[#fffdf7] border-4 border-[#d99b52] rounded-[28px] p-5 w-full max-w-xs text-center shadow-2xl overflow-hidden">
+      <div class="inline-block px-4 py-1 rounded-full bg-gradient-to-r from-rose-500 to-pink-500 text-white text-[11px] font-extrabold tracking-widest uppercase shadow mb-2">
+        GAME OVER
+      </div>
+      <h2 class="font-game text-3xl text-slate-900 leading-none mb-1">처방 완료!</h2>
+      <p class="text-[11px] font-bold text-slate-500 mb-3">오늘의 최고 알약과 점수를 확인하세요</p>
+
+      <div class="bg-white rounded-2xl p-2.5 mb-3 border-2 border-sky-100 shadow-sm flex items-center justify-center gap-3">
+        <canvas id="gameover-best-pill-canvas" width="64" height="64" class="w-12 h-12 shrink-0"></canvas>
+        <div class="text-left">
+          <div class="text-[10px] font-extrabold text-sky-600">만든 최고 알약</div>
+          <div id="gameover-best-pill-name" class="font-game text-lg text-slate-900 leading-tight">미니 과립정</div>
+        </div>
+      </div>
+
+      <div class="bg-gradient-to-br from-sky-50 to-indigo-50 rounded-2xl p-3.5 mb-4 border-2 border-sky-200 space-y-2">
+        <div>
+          <div class="text-[11px] font-extrabold text-sky-700">이번 최종 점수</div>
+          <div id="final-score" class="font-game text-5xl text-slate-900 leading-none my-1">0</div>
+          <div id="new-best-badge" class="hidden inline-block mt-1 px-3 py-0.5 rounded-full bg-gradient-to-r from-amber-400 to-rose-500 text-white text-[11px] font-extrabold shadow">
+            🏆 NEW RECORD! 신기록 달성!
+          </div>
+        </div>
+        <div class="border-t border-sky-200/80 pt-2 flex items-center justify-between text-xs font-extrabold">
+          <span class="text-amber-700">내 최고 기록 (BEST)</span>
+          <span id="gameover-best-score" class="font-game text-lg text-amber-600">0점</span>
+        </div>
+      </div>
+
+      <div class="flex gap-2">
+        <button id="btn-gameover-lb" type="button"
+          class="btn-pill flex-1 py-3 rounded-2xl bg-amber-100 text-amber-900 font-game text-lg border-2 border-amber-300 shadow-sm">
+          🏆 랭킹
+        </button>
+        <button id="btn-play-again" type="button"
+          class="btn-pill flex-[1.7] py-3 rounded-2xl bg-gradient-to-b from-amber-400 to-amber-500 text-[#4a2c18] font-game text-lg shadow-lg border-2 border-b-4 border-amber-600">
+          다시 플레이
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Evolution Chart Modal (Pill Guide) -->
+  <div id="evo-modal" class="fixed inset-0 z-30 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <div class="bg-white border-4 border-sky-400 rounded-3xl p-5 w-full max-w-sm shadow-2xl max-h-[85dvh] flex flex-col animate-modal-pop">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="font-game text-2xl text-slate-900">💊 알약 진화 도감</h2>
+        <button id="btn-close-evo" type="button" class="w-8 h-8 rounded-full bg-sky-100 text-sky-800 font-bold">✕</button>
+      </div>
+      <div id="evo-grid" class="grid grid-cols-3 gap-2.5 overflow-y-auto modal-scroll pr-1"></div>
+    </div>
+  </div>
+
+  <!-- Skill Guide Modal -->
+  <div id="skill-guide-modal" class="fixed inset-0 z-30 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <div class="bg-white border-4 border-violet-400 rounded-3xl p-5 w-full max-w-sm shadow-2xl max-h-[85dvh] flex flex-col animate-modal-pop">
+      <div class="flex items-center justify-between mb-1">
+        <h2 class="font-game text-2xl text-slate-900">📖 스킬 도감</h2>
+        <button id="btn-close-skill-guide" type="button" class="w-8 h-8 rounded-full bg-violet-100 text-violet-800 font-bold">✕</button>
+      </div>
+      <p class="text-[11px] font-bold text-slate-500 mb-3">150·350·650·1,000점 및 이후 450점마다 일반 5종(총 80%) 또는 스페셜 5종(총 20%)을 랜덤 획득합니다!</p>
+      <div id="skill-guide-list" class="space-y-2.5 overflow-y-auto modal-scroll pr-1"></div>
+    </div>
+  </div>
+
+  <!-- Settings Modal (Sound & Haptic Toggles) -->
+  <div id="settings-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-900/55 backdrop-blur-sm p-4">
+    <div class="bg-white border-4 border-sky-400 rounded-3xl p-5 w-full max-w-xs shadow-2xl animate-modal-pop">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="font-game text-2xl text-slate-900">⚙️ 게임 설정</h2>
+        <button id="btn-close-settings" type="button" class="w-8 h-8 rounded-full bg-slate-100 text-slate-700 font-bold">✕</button>
+      </div>
+
+      <div class="space-y-3">
+        <div class="flex items-center justify-between bg-sky-50/80 border border-sky-200 rounded-2xl px-4 py-3">
+          <div class="flex items-center gap-2.5">
+            <span class="text-xl">🔊</span>
+            <div>
+              <div class="text-sm font-extrabold text-slate-800">효과음</div>
+              <div class="text-[10px] font-bold text-slate-500">합체 및 스킬 사운드</div>
+            </div>
+          </div>
+          <button id="toggle-sound" type="button" role="switch" aria-checked="true"
+            class="w-14 h-8 rounded-full bg-sky-500 p-1 transition-colors flex items-center justify-end shadow-inner">
+            <span class="w-6 h-6 rounded-full bg-white shadow"></span>
+          </button>
+        </div>
+
+        <div class="flex items-center justify-between bg-sky-50/80 border border-sky-200 rounded-2xl px-4 py-3">
+          <div class="flex items-center gap-2.5">
+            <span class="text-xl">📳</span>
+            <div>
+              <div class="text-sm font-extrabold text-slate-800">진동 (햅틱)</div>
+              <div class="text-[10px] font-bold text-slate-500">모바일 합체·스킬 진동</div>
+            </div>
+          </div>
+          <button id="toggle-haptic" type="button" role="switch" aria-checked="true"
+            class="w-14 h-8 rounded-full bg-sky-500 p-1 transition-colors flex items-center justify-end shadow-inner">
+            <span class="w-6 h-6 rounded-full bg-white shadow"></span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Admin Leaderboard Reset -->
+      <div class="mt-4 pt-3 border-t border-amber-200/80">
+        <div class="text-[11px] font-extrabold text-slate-600 mb-1.5 flex items-center gap-1">
+          <span>🔒</span><span>관리자 · 리더보드 초기화</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <input id="input-admin-pin" type="password" maxlength="20" placeholder="관리자 비밀번호"
+            class="flex-1 min-w-0 px-3 py-2 rounded-xl border border-amber-300 bg-amber-50/60 text-xs font-bold text-slate-800 outline-none focus:border-rose-400" />
+          <button id="btn-admin-reset" type="button"
+            class="btn-pill px-3 py-2 rounded-xl bg-rose-500 text-white text-xs font-extrabold border-b-2 border-rose-700 shrink-0">
+            초기화
+          </button>
+        </div>
+        <div id="admin-reset-msg" class="hidden text-[10px] font-bold mt-1"></div>
+      </div>
+
+      <button id="btn-done-settings" type="button"
+        class="btn-pill w-full mt-3 py-2.5 rounded-2xl bg-amber-400 text-[#4a2c18] border-b-4 border-amber-600 font-game text-lg shadow">
+        확인
+      </button>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2 rounded-full bg-slate-900/90 text-white text-xs font-bold shadow-lg pointer-events-none text-center"></div>
+
+  <script>
+    const FIREBASE_CONFIG = {
+      databaseUrl: 'https://pill-game-2d188-default-rtdb.asia-southeast1.firebasedatabase.app'
+    };
+
+    // 관리자 리더보드 초기화 비밀번호 (원하시는 비밀번호로 변경해 사용하세요)
+    const ADMIN_CONFIG = {
+      resetPin: '1032'
+    };
+
+    (() => {
+      const GAME_W = 400;
+      const GAME_H = 580;
+      const DANGER_Y = 96;
+      const DROP_Y = 44;
+      const GRAVITY = 1350;
+      const RESTITUTION = 0.22;
+      const SUBSTEPS = 12;
+
+      const TIERS = [
+        { name: '미니 과립정',   r: 15, score: 1,  c1: '#a7f3d0', c2: '#10b981', stroke: '#047857', style: 'scored',   face: 'sleepy' },
+        { name: '딸기 츄어블',   r: 21, score: 3,  c1: '#fbcfe8', c2: '#ec4899', stroke: '#9d174d', style: 'speckle',  face: 'wink' },
+        { name: '레몬 발포정',   r: 28, score: 6,  c1: '#fef9c3', c2: '#eab308', stroke: '#a16207', style: 'fizz',     face: 'happy' },
+        { name: '스카이 캡슐',   r: 34, score: 10, c1: '#ffffff', c2: '#0284c7', stroke: '#075985', style: 'capsule',  face: 'curious' },
+        { name: '퍼플 젤리캡',   r: 42, score: 15, c1: '#e9d5ff', c2: '#9333ea', stroke: '#581c87', style: 'gelcap',   face: 'chill' },
+        { name: '오렌지 메디정', r: 50, score: 21, c1: '#fed7aa', c2: '#ea580c', stroke: '#9a3412', style: 'cplus',    face: 'fierce' },
+        { name: '로즈 크리스탈', r: 58, score: 28, c1: '#fff1f2', c2: '#f43f5e', stroke: '#9f1239', style: 'crystal',  face: 'shy' },
+        { name: '그린 허브왕관', r: 67, score: 36, c1: '#bbf7d0', c2: '#16a34a', stroke: '#14532d', style: 'herbal',   face: 'proud' },
+        { name: '골드 로얄정',   r: 76, score: 45, c1: '#fef08a', c2: '#d97706', stroke: '#78350f', style: 'gold',     face: 'cool' },
+        { name: '오로라 스타캡', r: 86, score: 55, c1: '#e0e7ff', c2: '#db2777', stroke: '#831843', style: 'aurora',   face: 'starry' },
+        { name: '메가 코스믹킹', r: 98, score: 66, c1: '#818cf8', c2: '#4338ca', stroke: '#1e1b4b', style: 'mega',     face: 'king' }
+      ];
+
+      const NORMAL_SKILLS = ['clearType', 'sameSpawn', 'magnet', 'shake', 'tweezer'];
+      const SPECIAL_SKILLS = ['pachinko', 'fever', 'roulette', 'capsulePick', 'pouchTear'];
+      const SKILL_ORDER = [...SPECIAL_SKILLS, ...NORMAL_SKILLS];
+
+      const SKILL_CATALOG = {
+        pachinko:    { id: 'pachinko',    icon: '🎰', name: '럭키 알약 파칭코', special: true,  desc: '레버를 당겨 같은 알약 3개를 맞추면 조합에 따라 보상이 발동합니다.', color: 'from-amber-400 via-fuchsia-500 to-indigo-500',
+          tableType: 'pachinko',
+          rows: [
+            { tier: 10, count: '×3', reward: '하위 알약 일괄 승급 + 500점' },
+            { tier: 8,  count: '×3', reward: '+300점 + 랜덤 스킬 2개' },
+            { tier: 9,  count: '×3', reward: '같은 알약 쌍 동시 연쇄 합체' },
+            { tier: 0,  tier2: 3, count: '×3', reward: '12초간 4~5단계 대형 알약 소환' },
+            { label: '2개 일치', reward: '+100점 + 랜덤 스킬 1개' },
+            { label: '불일치',   reward: '+50점 + 약병 미니 흔들기' }
+          ]
+        },
+        fever:       { id: 'fever',       icon: '🔥', name: '10초 점수 2배 피버', special: true,  desc: '10초 동안 합체로 얻는 모든 점수가 2배로 들어가며 황금 불꽃 이펙트가 터집니다.', color: 'from-amber-500 via-orange-500 to-rose-500' },
+        roulette:    { id: 'roulette',    icon: '🎡', name: '행운의 알약 룰렛', special: true,  desc: '8칸 무지개 룰렛을 손가락으로 스와이프해 돌리고 멈춘 칸의 보상을 획득합니다.', color: 'from-pink-400 via-purple-500 to-indigo-500' },
+        capsulePick: { id: 'capsulePick', icon: '💊', name: '황금 캡슐 뽑기',   special: true,  desc: '3개의 황금 캡슐 중 1개를 직접 터치해 열어 보상을 획득합니다.', color: 'from-yellow-400 via-amber-500 to-orange-500',
+          rows: [
+            { label: '🥇 골드 캡슐',   reward: '+400점 + 랜덤 스킬 2개' },
+            { label: '🥈 실버 캡슐',   reward: '1~3단계 전부 제거 + 150점' },
+            { label: '🥉 브론즈 캡슐', reward: '12초간 대형 알약 소환 + 120점' }
+          ]
+        },
+        pouchTear:   { id: 'pouchTear',   icon: '🧧', name: '약봉투 뜯기',      special: true,  desc: '왕복하는 가위를 황금 절취선에 맞춰 터치해 봉투를 뜯습니다.', color: 'from-emerald-400 via-teal-500 to-cyan-500',
+          rows: [
+            { label: '🌟 PERFECT', reward: '+450점 + 스킬 1개 + 알약 3개 승급' },
+            { label: '👍 GOOD',    reward: '+200점 + 랜덤 스킬 1개' },
+            { label: '😅 MISS',    reward: '봉투 안 뜯어짐 (+50점)' }
+          ]
+        },
+        clearType:   { id: 'clearType',   icon: '🧹', name: '동일 알약 싹쓸이', special: false, desc: '터치한 알약과 같은 종류를 판에서 한 번에 모두 제거합니다.', color: 'from-rose-400 to-pink-500' },
+        sameSpawn:   { id: 'sameSpawn',   icon: '🎯', name: '연속 동일 소환',   special: false, desc: '8초 동안 현재 들고 있는 알약과 같은 크기만 연속으로 나옵니다.', color: 'from-violet-400 to-purple-500' },
+        magnet:      { id: 'magnet',      icon: '🧲', name: '자석 강제 합체',   special: false, desc: '판 위에 있는 같은 크기의 알약 1쌍을 찾아 즉시 합칩니다.', color: 'from-sky-400 to-blue-500' },
+        shake:       { id: 'shake',       icon: '🫨', name: '약병 흔들기',      special: false, desc: '약병 전체를 세게 흔들어 빈 공간을 채우고 연쇄 합체를 유도합니다.', color: 'from-amber-400 to-orange-500' },
+        tweezer:     { id: 'tweezer',     icon: '✂️', name: '핀셋 1개 싹둑',    special: false, desc: '원하는 알약 딱 1개만 콕 찍어 깔끔하게 제거합니다.', color: 'from-emerald-400 to-teal-500' }
+      };
+
+
+      const SKILL_SVGS = {
+        pachinko: `<svg viewBox="0 0 48 48" class="w-full h-full"><rect x="7" y="11" width="28" height="28" rx="6" fill="#fde68a" stroke="#92400e" stroke-width="2.5"/><path d="M15 11a6 6 0 0 1 12 0" fill="#fda4af" stroke="#92400e" stroke-width="2"/><rect x="11" y="17" width="20" height="10" rx="2.5" fill="#fffbeb" stroke="#b45309" stroke-width="1.8"/><text x="21" y="25" text-anchor="middle" font-size="8" font-weight="900" fill="#e11d48">777</text><circle cx="14" cy="33" r="2" fill="#f43f5e"/><circle cx="21" cy="33" r="2" fill="#facc15"/><circle cx="28" cy="33" r="2" fill="#38bdf8"/><path d="M35 28h4V18" fill="none" stroke="#92400e" stroke-width="2.5" stroke-linecap="round"/><circle cx="39" cy="15" r="3.5" fill="#f43f5e" stroke="#92400e" stroke-width="2"/></svg>`,
+        fever: `<svg viewBox="0 0 48 48" class="w-full h-full"><path d="M24 6c3 7 11 11 11 21a11 11 0 1 1-22 0c0-6 4-11 7-14 0 4 2 6 4 6-1-5 0-9 0-13z" fill="#fb923c" stroke="#9a3412" stroke-width="2.4" stroke-linejoin="round"/><path d="M24 18c2 4 6 6 6 12a6 6 0 1 1-12 0c0-4 3-7 6-12z" fill="#fde047"/></svg>`,
+        roulette: `<svg viewBox="0 0 48 48" class="w-full h-full"><circle cx="24" cy="25" r="16" fill="#fffbeb" stroke="#92400e" stroke-width="2.5"/><path d="M24 25 L24 9 A16 16 0 0 1 38 17 Z" fill="#fda4af"/><path d="M24 25 L38 17 A16 16 0 0 1 38 33 Z" fill="#fde047"/><path d="M24 25 L38 33 A16 16 0 0 1 24 41 Z" fill="#86efac"/><path d="M24 25 L24 41 A16 16 0 0 1 10 33 Z" fill="#7dd3fc"/><path d="M24 25 L10 33 A16 16 0 0 1 10 17 Z" fill="#d8b4fe"/><path d="M24 25 L10 17 A16 16 0 0 1 24 9 Z" fill="#fdba74"/><circle cx="24" cy="25" r="4.5" fill="#facc15" stroke="#92400e" stroke-width="2"/><polygon points="24,13 20,6 28,6" fill="#f43f5e" stroke="#881337" stroke-width="1.5"/></svg>`,
+        capsulePick: `<svg viewBox="0 0 48 48" class="w-full h-full"><g transform="rotate(-40 24 24)"><rect x="14" y="6" width="20" height="19" rx="10" fill="#fef9c3" stroke="#b45309" stroke-width="2.2"/><rect x="14" y="22" width="20" height="20" rx="10" fill="#facc15" stroke="#92400e" stroke-width="2.2"/><rect x="13" y="21" width="22" height="4" rx="1.5" fill="#d97706"/><ellipse cx="20" cy="14" rx="2.2" ry="4.5" fill="#ffffff"/></g></svg>`,
+        pouchTear: `<svg viewBox="0 0 48 48" class="w-full h-full"><path d="M16 14l-3-5h22l-3 5c5 4 7 11 6 20-1 5-4 7-14 7s-13-2-14-7c-1-9 1-16 6-20z" fill="#fef3c7" stroke="#92400e" stroke-width="2.4" stroke-linejoin="round"/><path d="M15 15h18" stroke="#f59e0b" stroke-width="3" stroke-linecap="round"/><circle cx="24" cy="15" r="2.8" fill="#fbbf24" stroke="#92400e" stroke-width="1.5"/><path d="M24 15l-5 5m5-5l5 5" stroke="#f59e0b" stroke-width="2.2" stroke-linecap="round"/></svg>`,
+        clearType: `<svg viewBox="0 0 48 48" class="w-full h-full"><g transform="rotate(30 24 24)"><rect x="21.5" y="6" width="5" height="18" rx="2.5" fill="#d97706" stroke="#78350f" stroke-width="2"/><path d="M16 24h16l4 15H12l4-15z" fill="#fde68a" stroke="#92400e" stroke-width="2.2" stroke-linejoin="round"/><rect x="15" y="22" width="18" height="4" rx="2" fill="#fb7185" stroke="#9f1239" stroke-width="1.6"/></g></svg>`,
+        sameSpawn: `<svg viewBox="0 0 48 48" class="w-full h-full"><circle cx="24" cy="24" r="16" fill="#fff1f2" stroke="#9f1239" stroke-width="2.4"/><circle cx="24" cy="24" r="10.5" fill="#fda4af"/><circle cx="24" cy="24" r="5" fill="#f43f5e"/><path d="M24 24l13-13" stroke="#1e293b" stroke-width="2.5" stroke-linecap="round"/><polygon points="37,11 41,7 39,14" fill="#38bdf8"/></svg>`,
+        magnet: `<svg viewBox="0 0 48 48" class="w-full h-full"><path d="M13 12v13a11 11 0 0 0 22 0V12" fill="none" stroke="#94a3b8" stroke-width="8" stroke-linecap="butt"/><path d="M13 12v13a11 11 0 0 0 11 11" fill="none" stroke="#fb7185" stroke-width="7.5"/><path d="M35 12v13a11 11 0 0 1-11 11" fill="none" stroke="#38bdf8" stroke-width="7.5"/><rect x="9" y="10" width="8" height="5" rx="1" fill="#e2e8f0" stroke="#475569" stroke-width="1.5"/><rect x="31" y="10" width="8" height="5" rx="1" fill="#e2e8f0" stroke="#475569" stroke-width="1.5"/><path d="M24 6l1.5 3.5L29 11l-3.5 1.5L24 16l-1.5-3.5L19 11l3.5-1.5z" fill="#facc15"/></svg>`,
+        shake: `<svg viewBox="0 0 48 48" class="w-full h-full"><g transform="rotate(-14 24 24)"><rect x="16" y="13" width="16" height="25" rx="5" fill="#e0f2fe" stroke="#0369a1" stroke-width="2.2"/><path d="M17 26h14v7a4 4 0 0 1-4 4h-6a4 4 0 0 1-4-4v-7z" fill="#fbbf24"/><rect x="18" y="8" width="12" height="5" rx="2" fill="#d97706" stroke="#78350f" stroke-width="1.8"/></g><path d="M8 20c-2 3-2 7 0 10M40 18c2 3 2 7 0 10" fill="none" stroke="#f59e0b" stroke-width="2.2" stroke-linecap="round"/></svg>`,
+        tweezer: `<svg viewBox="0 0 48 48" class="w-full h-full"><path d="M18 28L33 10M30 28L15 10" stroke="#94a3b8" stroke-width="4" stroke-linecap="round"/><circle cx="15" cy="33" r="6" fill="#fbcfe8" stroke="#be185d" stroke-width="2.4"/><circle cx="33" cy="33" r="6" fill="#fde68a" stroke="#b45309" stroke-width="2.4"/><circle cx="24" cy="21" r="2.2" fill="#475569"/></svg>`
+      };
+
+      const PACHINKO_SYMBOLS = [0, 3, 8, 9, 10];
+      const ROULETTE_SLICES = [
+        { label: '👑 +500&스킬', color: '#f59e0b', key: 'jackpot' },
+        { label: '🔥 2배 피버',   color: '#ef4444', key: 'fever' },
+        { label: '🧲 연쇄 합체',  color: '#0ea5e9', key: 'magnetAll' },
+        { label: '🧹 하위 청소',  color: '#ec4899', key: 'cleanLow' },
+        { label: '⬆️ 3개 승급',   color: '#8b5cf6', key: 'upgrade3' },
+        { label: '🎁 스킬 ×2',    color: '#10b981', key: 'skills2' },
+        { label: '💎 +250점',     color: '#3b82f6', key: 'pts250' },
+        { label: '🫨 흔들+100',   color: '#f97316', key: 'shake100' }
+      ];
+
+      const RANDOM_THRESHOLDS = [150, 350, 650, 1000];
+      const REPEAT_STEP = 450;
+
+
+      const STORAGE_KEY_NICK = 'pill_game_nickname_v1';
+      const STORAGE_KEY_BEST = 'pill_game_best_v1';
+      const STORAGE_KEY_LB = 'pill_game_local_lb_v2';
+
+      const canvasWrap = document.getElementById('canvas-wrap');
+      const canvas = document.getElementById('game-canvas');
+      const ctx = canvas.getContext('2d');
+      const nextCanvas = document.getElementById('next-canvas');
+      const nextCtx = nextCanvas.getContext('2d');
+      const nextPillName = document.getElementById('next-pill-name');
+      const scoreEl = document.getElementById('score-val');
+      const bestEl = document.getElementById('best-val');
+      const evoStrip = document.getElementById('evo-strip');
+      const evoGrid = document.getElementById('evo-grid');
+      const skillGuideList = document.getElementById('skill-guide-list');
+      const skillDock = document.getElementById('skill-dock');
+      const hudNickname = document.getElementById('hud-nickname');
+      const nextSkillHint = document.getElementById('next-skill-hint');
+      const targetHintBadge = document.getElementById('target-hint-badge');
+      const screenFlash = document.getElementById('screen-flash');
+
+      const liveLbList = document.getElementById('live-lb-list');
+      const liveMyRank = document.getElementById('live-my-rank');
+      const mobileLbRows = document.getElementById('mobile-lb-rows');
+      const mobileMyRank = document.getElementById('mobile-my-rank');
+
+      const feverBanner = document.getElementById('fever-banner');
+      const feverTimeText = document.getElementById('fever-time-text');
+      const feverProgressBar = document.getElementById('fever-progress-bar');
+
+      const activeBuffBanner = document.getElementById('active-buff-banner');
+      const buffLabelText = document.getElementById('buff-label-text');
+      const buffTimeText = document.getElementById('buff-time-text');
+      const buffProgressBar = document.getElementById('buff-progress-bar');
+
+      const skillActionOverlay = document.getElementById('skill-action-overlay');
+      const actionPillCanvas = document.getElementById('action-pill-canvas');
+      const actionEmoji = document.getElementById('action-emoji');
+      const actionTitle = document.getElementById('action-title');
+      const actionSub = document.getElementById('action-sub');
+
+      const pachinkoModal = document.getElementById('pachinko-modal');
+      const leverArm = document.getElementById('lever-arm');
+      const pachinkoMarquee = document.getElementById('pachinko-marquee');
+      const pachinkoStatus = document.getElementById('pachinko-status');
+
+      const rouletteModal = document.getElementById('roulette-modal');
+      const rouletteCanvas = document.getElementById('roulette-canvas');
+      const rouletteCtx = rouletteCanvas.getContext('2d');
+      const rouletteStatus = document.getElementById('roulette-status');
+
+      const capsuleModal = document.getElementById('capsule-modal');
+      const capsuleStatus = document.getElementById('capsule-status');
+
+      const pouchModal = document.getElementById('pouch-modal');
+      const pouchCanvas = document.getElementById('pouch-canvas');
+      const pouchCtx = pouchCanvas.getContext('2d');
+      const pouchStatus = document.getElementById('pouch-status');
+      const btnCutPouch = document.getElementById('btn-cut-pouch');
+
+      const nicknameModal = document.getElementById('nickname-modal');
+      const inputNickname = document.getElementById('input-nickname');
+      const leaderboardModal = document.getElementById('leaderboard-modal');
+      const lbList = document.getElementById('lb-list');
+      const lbModeLabel = document.getElementById('lb-mode-label');
+      const gameoverModal = document.getElementById('gameover-modal');
+      const finalScoreEl = document.getElementById('final-score');
+      const gameoverBestScoreEl = document.getElementById('gameover-best-score');
+      const gameoverBestPillCanvas = document.getElementById('gameover-best-pill-canvas');
+      const gameoverBestPillName = document.getElementById('gameover-best-pill-name');
+      const newBestBadge = document.getElementById('new-best-badge');
+      const evoModal = document.getElementById('evo-modal');
+      const skillGuideModal = document.getElementById('skill-guide-modal');
+      const toastEl = document.getElementById('toast');
+
+      const unlockOverlay = document.getElementById('skill-unlock-overlay');
+      const unlockCard = document.getElementById('skill-unlock-card');
+      const unlockBadgeText = document.getElementById('unlock-badge-text');
+      const unlockIcon = document.getElementById('unlock-icon');
+      const unlockName = document.getElementById('unlock-name');
+
+      let audioCtx = null;
+      let isMuted = false;
+      let isHapticEnabled = true;
+
+      const STORAGE_KEY_SETTINGS = 'pill_game_settings_v1';
+      try {
+        const savedSet = JSON.parse(localStorage.getItem(STORAGE_KEY_SETTINGS) || '{}');
+        if (typeof savedSet.muted === 'boolean') isMuted = savedSet.muted;
+        if (typeof savedSet.haptic === 'boolean') isHapticEnabled = savedSet.haptic;
+      } catch (e) {}
+
+      function saveSettings() {
+        try {
+          localStorage.setItem(STORAGE_KEY_SETTINGS, JSON.stringify({ muted: isMuted, haptic: isHapticEnabled }));
+        } catch (e) {}
+      }
+
+      function ensureAudio() {
+        if (isMuted) return null;
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) audioCtx = new AC();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+        return audioCtx;
+      }
+
+      function playDropSound() {
+        const ac = ensureAudio();
+        if (!ac) return;
+        const now = ac.currentTime;
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(360, now);
+        osc.frequency.exponentialRampToValueAtTime(170, now + 0.08);
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+        osc.connect(gain);
+        gain.connect(ac.destination);
+        osc.start(now);
+        osc.stop(now + 0.09);
+      }
+
+      function playMergeSound(tier) {
+        const ac = ensureAudio();
+        if (!ac) return;
+        const now = ac.currentTime;
+        const baseFreq = 280 + tier * 58;
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(baseFreq, now);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.55, now + 0.14);
+        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+        osc.connect(gain);
+        gain.connect(ac.destination);
+        osc.start(now);
+        osc.stop(now + 0.18);
+      }
+
+      function playSkillSound(isSpecial = false) {
+        const ac = ensureAudio();
+        if (!ac) return;
+        const notes = isSpecial ? [523, 659, 784, 1046, 1318, 1568] : [523, 659, 784, 1046];
+        notes.forEach((f, i) => {
+          const t = ac.currentTime + i * 0.06;
+          const osc = ac.createOscillator();
+          const gain = ac.createGain();
+          osc.type = isSpecial ? 'triangle' : 'sine';
+          osc.frequency.setValueAtTime(f, t);
+          gain.gain.setValueAtTime(isSpecial ? 0.2 : 0.16, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+          osc.connect(gain);
+          gain.connect(ac.destination);
+          osc.start(t);
+          osc.stop(t + 0.18);
+        });
+      }
+
+      function playReelTick(stop = false) {
+        const ac = ensureAudio();
+        if (!ac) return;
+        const now = ac.currentTime;
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = stop ? 'triangle' : 'square';
+        osc.frequency.setValueAtTime(stop ? 520 : 300, now);
+        gain.gain.setValueAtTime(stop ? 0.18 : 0.04, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + (stop ? 0.11 : 0.03));
+        osc.connect(gain);
+        gain.connect(ac.destination);
+        osc.start(now);
+        osc.stop(now + (stop ? 0.11 : 0.03));
+      }
+
+      function playGameOverSound() {
+        const ac = ensureAudio();
+        if (!ac) return;
+        [330, 293, 261, 220].forEach((freq, i) => {
+          const t = ac.currentTime + i * 0.12;
+          const osc = ac.createOscillator();
+          const gain = ac.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, t);
+          gain.gain.setValueAtTime(0.14, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+          osc.connect(gain);
+          gain.connect(ac.destination);
+          osc.start(t);
+          osc.stop(t + 0.15);
+        });
+      }
+
+      function triggerHaptic(pattern = 15) {
+        if (!isHapticEnabled) return;
+        try {
+          if (navigator && typeof navigator.vibrate === 'function') {
+            navigator.vibrate(pattern);
+          }
+        } catch (e) {}
+      }
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.remove('hidden');
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => toastEl.classList.add('hidden'), 2000);
+      }
+
+      function triggerScreenFlash(color = 'rgba(255,255,255,0.6)') {
+        screenFlash.style.background = color;
+        screenFlash.style.opacity = '1';
+        requestAnimationFrame(() => {
+          setTimeout(() => {
+            screenFlash.style.opacity = '0';
+          }, 40);
+        });
+      }
+
+      const popupQueue = [];
+      let isPopupActive = false;
+
+      function processPopupQueue() {
+        if (isPopupActive || popupQueue.length === 0) return;
+        isPopupActive = true;
+        const job = popupQueue.shift();
+
+        if (job.type === 'action') {
+          const { tier = null, emoji = '✨', title, sub, duration = 3000, onDone = null } = job.payload;
+          if (tier !== null && tier >= 0 && tier < TIERS.length) {
+            actionPillCanvas.classList.remove('hidden');
+            actionEmoji.classList.add('hidden');
+            const actx = actionPillCanvas.getContext('2d');
+            actx.clearRect(0, 0, 96, 96);
+            drawPillGraphic(actx, tier, 48, 48, 36, 0, 1);
+          } else {
+            actionPillCanvas.classList.add('hidden');
+            actionEmoji.classList.remove('hidden');
+            actionEmoji.textContent = emoji;
+          }
+          actionTitle.textContent = title;
+          actionSub.textContent = sub;
+          skillActionOverlay.classList.add('show');
+          setTimeout(() => {
+            skillActionOverlay.classList.remove('show');
+            setTimeout(() => {
+              if (typeof onDone === 'function') onDone();
+              isPopupActive = false;
+              processPopupQueue();
+            }, 280);
+          }, duration);
+        } else if (job.type === 'unlock') {
+          const skill = job.payload;
+          playSkillSound(Boolean(skill.special));
+            triggerHaptic(skill.special ? [25, 35, 45] : 14);
+          if (skill.special) {
+            triggerScreenFlash('rgba(250, 204, 21, 0.55)');
+            spawnJuicyBurst(GAME_W / 2, GAME_H / 2, '#fef08a', '#ec4899', 10, 1.8);
+          }
+          unlockIcon.innerHTML = `<div class="w-16 h-16 mx-auto">${SKILL_SVGS[skill.id] || skill.icon}</div>`;
+          unlockName.textContent = skill.name;
+          if (skill.special) {
+            unlockCard.classList.add('special-card');
+            unlockBadgeText.textContent = '✨ SPECIAL SKILL! ✨';
+            unlockBadgeText.className = 'text-sm font-extrabold tracking-wide text-amber-600 mb-1.5';
+          } else {
+            unlockCard.classList.remove('special-card');
+            unlockBadgeText.textContent = '스킬 획득!';
+            unlockBadgeText.className = 'text-sm font-extrabold tracking-wide text-sky-600 mb-1.5';
+          }
+          unlockOverlay.classList.remove('shrink');
+          unlockOverlay.classList.add('show');
+
+          const holdMs = skill.special ? 1900 : 1550;
+          setTimeout(() => unlockOverlay.classList.add('shrink'), holdMs);
+          setTimeout(() => {
+            unlockOverlay.classList.remove('show', 'shrink');
+            isPopupActive = false;
+            processPopupQueue();
+          }, holdMs + 430);
+        }
+      }
+
+      function showCenterSkillPopup(payload) {
+        popupQueue.push({ type: 'action', payload: { duration: 3000, ...payload } });
+        processPopupQueue();
+      }
+
+      // Nickname & Leaderboard
+      let playerNickname = '';
+      let cachedLeaderboard = [];
+      try {
+        playerNickname = localStorage.getItem(STORAGE_KEY_NICK) || '';
+      } catch (e) {}
+
+      function sanitizeNickname(name) {
+        return name.trim().slice(0, 12) || '익명약사';
+      }
+
+      function setNickname(name) {
+        playerNickname = sanitizeNickname(name);
+        hudNickname.textContent = playerNickname;
+        try {
+          localStorage.setItem(STORAGE_KEY_NICK, playerNickname);
+        } catch (e) {}
+        renderLiveLeaderboard();
+      }
+
+      function getFirebaseKey(nick) {
+        return btoa(unescape(encodeURIComponent(nick))).replace(/[.=+/]/g, '_');
+      }
+
+      async function saveScoreToLeaderboard(nick, newScore) {
+        if (newScore <= 0) return;
+
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY_LB);
+          const map = raw ? JSON.parse(raw) : {};
+          const prev = map[nick] ? map[nick].score : 0;
+          if (newScore > prev) {
+            map[nick] = { name: nick, score: newScore, updatedAt: Date.now() };
+            localStorage.setItem(STORAGE_KEY_LB, JSON.stringify(map));
+          }
+        } catch (e) {}
+
+        const dbUrl = (FIREBASE_CONFIG.databaseUrl || '').replace(/\/+$/, '');
+        if (dbUrl) {
+          try {
+            const key = getFirebaseKey(nick);
+            const res = await fetch(`${dbUrl}/leaderboard/${key}.json`);
+            const existing = res.ok ? await res.json() : null;
+            const prevOnline = existing && typeof existing.score === 'number' ? existing.score : 0;
+            if (newScore > prevOnline) {
+              await fetch(`${dbUrl}/leaderboard/${key}.json`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name: nick, score: newScore, updatedAt: Date.now() })
+              });
+            }
+          } catch (e) {}
+        }
+        refreshLeaderboardCache();
+      }
+
+      async function fetchLeaderboardEntries() {
+        const dbUrl = (FIREBASE_CONFIG.databaseUrl || '').replace(/\/+$/, '');
+        if (dbUrl) {
+          lbModeLabel.textContent = '🌐 온라인 실시간 랭킹 연동 중';
+          try {
+            const res = await fetch(`${dbUrl}/leaderboard.json`);
+            if (res.ok) {
+              const data = await res.json();
+              if (data) {
+                return Object.values(data)
+                  .filter((item) => item && typeof item.score === 'number')
+                  .sort((a, b) => b.score - a.score)
+                  ;
+              }
+              return [];
+            }
+          } catch (e) {
+            lbModeLabel.textContent = '⚠️ 온라인 연결 실패 (로컬 랭킹 표시)';
+          }
+        } else {
+          lbModeLabel.textContent = '📱 로컬 랭킹 (Firebase URL 연결 시 온라인 공유)';
+        }
+
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY_LB);
+          const map = raw ? JSON.parse(raw) : {};
+          return Object.values(map)
+            .filter((item) => item && typeof item.score === 'number')
+            .sort((a, b) => b.score - a.score)
+            ;
+        } catch (e) {
+          return [];
+        }
+      }
+
+      async function refreshLeaderboardCache() {
+        cachedLeaderboard = await fetchLeaderboardEntries();
+        renderLiveLeaderboard();
+      }
+
+      function renderLiveLeaderboard() {
+        const list = cachedLeaderboard.slice();
+        const myNick = playerNickname || '익명약사';
+        const effectiveBest = Math.max(score, bestScore);
+
+        const merged = list.filter((e) => e.name !== myNick);
+        merged.push({ name: myNick, score: effectiveBest, isLive: true });
+        merged.sort((a, b) => b.score - a.score);
+
+        const top5 = merged.slice(0, 5);
+        const medals = ['🥇', '🥈', '🥉', '4', '5'];
+
+        liveLbList.innerHTML = '';
+        top5.forEach((entry, idx) => {
+          const isMe = entry.name === myNick;
+          const card = document.createElement('div');
+          card.className = `rounded-xl px-2.5 py-1.5 border flex items-center justify-between gap-2 ${
+            isMe ? 'bg-sky-50 border-sky-400 text-sky-800' : 'bg-amber-50/50 border-amber-200/80 text-slate-700'
+          }`;
+          card.innerHTML = `
+            <span class="text-[11px] font-extrabold truncate">${medals[idx]} ${entry.name}</span>
+            <span class="text-[11px] font-game ${isMe ? 'text-sky-600' : 'text-amber-700'} shrink-0">${entry.score.toLocaleString()}</span>
+          `;
+          liveLbList.appendChild(card);
+        });
+
+        mobileLbRows.innerHTML = '';
+        merged.slice(0, 3).forEach((entry, idx) => {
+          const isMe = entry.name === myNick;
+          const row = document.createElement('div');
+          row.className = `flex items-center justify-between px-1 rounded ${isMe ? 'text-sky-700 font-extrabold bg-sky-50/70' : ''}`;
+          row.innerHTML = `
+            <span class="truncate">${medals[idx]} ${entry.name}${isMe ? ' (나)' : ''}</span>
+            <span class="font-game shrink-0">${entry.score.toLocaleString()}점</span>
+          `;
+          mobileLbRows.appendChild(row);
+        });
+
+        const myIdx = merged.findIndex((e) => e.name === myNick);
+        const rankStr = myIdx >= 0 ? `${myIdx + 1}위` : '-';
+        liveMyRank.textContent = `내 순위: ${rankStr}`;
+        mobileMyRank.textContent = `내 순위: ${rankStr} · 전체보기 ›`;
+      }
+
+      async function openLeaderboardModal() {
+        leaderboardModal.classList.remove('hidden');
+        leaderboardModal.classList.add('flex');
+        lbList.innerHTML = '<div class="text-center text-xs text-slate-400 py-8">랭킹을 불러오는 중...</div>';
+
+        const entries = await fetchLeaderboardEntries();
+        cachedLeaderboard = entries;
+        renderLiveLeaderboard();
+
+        lbList.innerHTML = '';
+        lbModeLabel.textContent = `${lbModeLabel.textContent.split(' · ')[0]} · 총 ${entries.length}명 참여`;
+        if (entries.length === 0) {
+          lbList.innerHTML = '<div class="text-center text-xs text-slate-500 py-8">아직 등록된 기록이 없어요.<br/>첫 번째 1위가 되어보세요!</div>';
+          return;
+        }
+
+        entries.forEach((entry, i) => {
+          const isMe = entry.name === playerNickname;
+          const row = document.createElement('div');
+          row.className = `flex items-center justify-between px-3.5 py-2.5 rounded-2xl border ${isMe ? 'bg-sky-50 border-sky-400' : 'bg-slate-50 border-slate-200'}`;
+
+          const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `${i + 1}`;
+          const left = document.createElement('div');
+          left.className = 'flex items-center gap-2.5 min-w-0';
+
+          const rankEl = document.createElement('span');
+          rankEl.className = 'font-game text-base w-6 text-center shrink-0 text-slate-700';
+          rankEl.textContent = medal;
+
+          const nameEl = document.createElement('span');
+          nameEl.className = 'text-sm font-extrabold text-slate-800 truncate';
+          nameEl.textContent = entry.name + (isMe ? ' (나)' : '');
+
+          left.append(rankEl, nameEl);
+
+          const ptsEl = document.createElement('span');
+          ptsEl.className = 'font-game text-lg text-sky-700 shrink-0';
+          ptsEl.textContent = `${entry.score.toLocaleString()}점`;
+
+          row.append(left, ptsEl);
+          lbList.appendChild(row);
+        });
+      }
+
+      // Game & Physics State
+      let fruits = [];
+      let score = 0;
+      let bestScore = 0;
+      let highestTierReached = 0;
+      let currentTier = 0;
+      let nextTier = 0;
+      let aimX = GAME_W / 2;
+      let canDrop = true;
+      let isGameOver = false;
+      let dangerTimer = 0;
+      let lastTime = 0;
+      let bodyIdCounter = 1;
+      let particles = [];
+      let shockwaves = [];
+      let beams = [];
+      let floatingTexts = [];
+      let pendingMerges = [];
+      let rafId = null;
+
+      let skillCounts = {};
+      let nextSkillScore = 150;
+      let thresholdIdx = 0;
+      let targetingMode = null;
+
+      let spawnBuffMode = null;
+      let spawnBuffUntil = 0;
+      let spawnBuffDuration = 8000;
+      let sameSpawnLockedTier = 0;
+      let feverUntil = 0;
+      let feverActive = false;
+      const FEVER_DURATION = 10000;
+
+      let shakeOffset = 0;
+      let shakeFrames = 0;
+
+      // Mini-game States
+      let isPachinkoSpinning = false;
+      let pachinkoTimerIds = [];
+
+      let rouletteAngle = 0;
+      let rouletteVel = 0;
+      let isRouletteSpinning = false;
+      let rouletteLastSlice = -1;
+      let rouletteRaf = null;
+
+      let capsuleOpened = false;
+      let capsuleRewards = [];
+
+      let pouchState = 'ready'; // ready | cut | flipping | done
+      let pouchScissorY = 55;
+      let pouchScissorDir = 1;
+      let pouchCutAnim = 0;
+      let pouchFlipAngle = 0;
+      let pouchOutcome = 'miss';
+      let pouchRaf = null;
+      let pouchSpillPills = [];
+
+      try {
+        bestScore = parseInt(localStorage.getItem(STORAGE_KEY_BEST) || '0', 10) || 0;
+      } catch (e) {}
+      bestEl.textContent = bestScore;
+
+      function randomSpawnTier() {
+        const now = performance.now();
+        if (now < spawnBuffUntil) {
+          if (spawnBuffMode === 'same') return sameSpawnLockedTier;
+          if (spawnBuffMode === 'big') return Math.random() < 0.5 ? 3 : 4;
+        }
+        return Math.floor(Math.random() * 5);
+      }
+
+      function createFruitBody(tier, x, y, popScale = 1) {
+        if (tier > highestTierReached) highestTierReached = tier;
+        const r = TIERS[tier].r;
+        return {
+          id: bodyIdCounter++,
+          tier,
+          r,
+          mass: r * r,
+          x,
+          y,
+          vx: 0,
+          vy: 0,
+          angle: 0,
+          vAngle: 0,
+          scale: popScale,
+          createdAt: performance.now(),
+          isMerging: false
+        };
+      }
+
+      function stepPhysics(dt) {
+        const subDt = dt / SUBSTEPS;
+
+        for (let step = 0; step < SUBSTEPS; step++) {
+          for (let i = 0; i < fruits.length; i++) {
+            const b = fruits[i];
+            if (b.scale !== 1) {
+              b.scale += (1 - b.scale) * 0.12;
+              if (Math.abs(1 - b.scale) < 0.004) b.scale = 1;
+            }
+            b.vy += GRAVITY * subDt;
+            b.vx *= 0.9994;
+            b.vy *= 0.9994;
+
+            b.x += b.vx * subDt;
+            b.y += b.vy * subDt;
+            b.angle += b.vAngle * subDt;
+            b.vAngle *= 0.992;
+
+            if (b.x - b.r < 0) {
+              b.x = b.r;
+              b.vx = Math.abs(b.vx) * RESTITUTION;
+            } else if (b.x + b.r > GAME_W) {
+              b.x = GAME_W - b.r;
+              b.vx = -Math.abs(b.vx) * RESTITUTION;
+            }
+
+            if (b.y + b.r > GAME_H) {
+              b.y = GAME_H - b.r;
+              if (b.vy > 0) {
+                b.vy = b.vy < 28 ? 0 : -b.vy * RESTITUTION;
+              }
+              b.vx *= 0.994;
+              const targetSpin = b.vx / b.r;
+              b.vAngle += (targetSpin - b.vAngle) * 0.18;
+            }
+          }
+
+          for (let i = 0; i < fruits.length; i++) {
+            const a = fruits[i];
+            for (let j = i + 1; j < fruits.length; j++) {
+              const b = fruits[j];
+              const dx = b.x - a.x;
+              const dy = b.y - a.y;
+              const minDist = a.r + b.r;
+              const distSq = dx * dx + dy * dy;
+
+              if (distSq < minDist * minDist) {
+                if (a.tier === b.tier && !a.isMerging && !b.isMerging) {
+                  a.isMerging = true;
+                  b.isMerging = true;
+                  pendingMerges.push([a, b]);
+                  continue;
+                }
+
+                const dist = Math.sqrt(distSq) || 0.001;
+                const nx = dx / dist;
+                const ny = dy / dist;
+                const overlap = minDist - dist;
+
+                const slop = 0.12;
+                const corrMag = Math.max(0, overlap - slop) * 0.72;
+                if (corrMag > 0) {
+                  const invMassA = 1 / a.mass;
+                  const invMassB = 1 / b.mass;
+                  const invSum = invMassA + invMassB;
+                  a.x -= nx * corrMag * (invMassA / invSum);
+                  a.y -= ny * corrMag * (invMassA / invSum);
+                  b.x += nx * corrMag * (invMassB / invSum);
+                  b.y += ny * corrMag * (invMassB / invSum);
+                }
+
+                const rvx = b.vx - a.vx;
+                const rvy = b.vy - a.vy;
+                const velAlongNormal = rvx * nx + rvy * ny;
+
+                if (velAlongNormal < 0) {
+                  const e = Math.abs(velAlongNormal) < 35 ? 0 : RESTITUTION;
+                  const invMassA = 1 / a.mass;
+                  const invMassB = 1 / b.mass;
+                  const jImpulse = -(1 + e) * velAlongNormal / (invMassA + invMassB);
+
+                  a.vx -= jImpulse * nx * invMassA;
+                  a.vy -= jImpulse * ny * invMassA;
+                  b.vx += jImpulse * nx * invMassB;
+                  b.vy += jImpulse * ny * invMassB;
+
+                  const tx = -ny;
+                  const ty = nx;
+                  const vt = rvx * tx + rvy * ty;
+                  const jt = (-vt * 0.12) / (invMassA + invMassB);
+                  a.vx -= jt * tx * invMassA;
+                  a.vy -= jt * ty * invMassA;
+                  b.vx += jt * tx * invMassB;
+                  b.vy += jt * ty * invMassB;
+
+                  a.vAngle += (vt / a.r) * 0.025;
+                  b.vAngle -= (vt / b.r) * 0.025;
+                }
+              }
+            }
+          }
+        }
+      }
+
+      function spawnJuicyBurst(x, y, c1, c2, tier, intensity = 1) {
+        const count = Math.round((20 + tier * 2.5) * intensity);
+        for (let i = 0; i < count; i++) {
+          const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+          const speed = (2.8 + Math.random() * (4.8 + tier * 0.3)) * Math.min(1.5, intensity);
+          particles.push({
+            x, y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 1.0,
+            r: (4 + Math.random() * 5.5) * Math.min(1.4, intensity),
+            color: i % 3 === 0 ? '#ffffff' : (i % 2 === 0 ? c2 : c1),
+            star: i % 2 === 0,
+            rot: Math.random() * Math.PI,
+            alpha: 1
+          });
+        }
+        const baseR = TIERS[Math.min(tier, TIERS.length - 1)].r;
+        shockwaves.push({ x, y, r: baseR * 0.4, maxR: baseR * 2.6 * intensity, color: c2, alpha: 0.95, lw: 7 });
+        shockwaves.push({ x, y, r: baseR * 0.15, maxR: baseR * 1.9 * intensity, color: '#ffffff', alpha: 0.9, lw: 4 });
+      }
+
+      function getScorePopupStyle(pts, isFever) {
+        if (isFever) {
+          return { fontSize: 34, fill: '#f59e0b', stroke: '#7f1d1d', glow: 'rgba(251, 146, 60, 0.95)', scale: 1.6 };
+        }
+        if (pts >= 66) {
+          return { fontSize: 44, fill: '#7c3aed', stroke: '#fef08a', glow: 'rgba(168, 85, 247, 0.9)', scale: 1.7 };
+        }
+        if (pts >= 36) {
+          return { fontSize: 36, fill: '#e11d48', stroke: '#ffffff', glow: 'rgba(244, 63, 94, 0.85)', scale: 1.55 };
+        }
+        if (pts >= 15) {
+          return { fontSize: 29, fill: '#ea580c', stroke: '#ffffff', glow: 'rgba(249, 115, 22, 0.8)', scale: 1.4 };
+        }
+        return { fontSize: 22, fill: '#0284c7', stroke: '#ffffff', glow: 'rgba(56, 189, 248, 0.65)', scale: 1.25 };
+      }
+
+      function updateNextSkillHint() {
+        const remaining = Math.max(0, nextSkillScore - score);
+        nextSkillHint.textContent = `🎁 다음 랜덤 스킬까지 ${remaining.toLocaleString()}점`;
+      }
+
+      function addScore(basePts, x, y, allowFeverMultiplier = true) {
+        const isFever = allowFeverMultiplier && performance.now() < feverUntil;
+        const pts = isFever ? basePts * 2 : basePts;
+
+        score += pts;
+        scoreEl.textContent = score;
+        if (score > bestScore) {
+          bestScore = score;
+          bestEl.textContent = bestScore;
+          try {
+            localStorage.setItem(STORAGE_KEY_BEST, String(bestScore));
+          } catch (e) {}
+        }
+        renderLiveLeaderboard();
+
+        if (x !== undefined && y !== undefined) {
+          const st = getScorePopupStyle(pts, isFever);
+          floatingTexts.push({
+            x, y,
+            text: isFever ? `+${pts}점 (×2)` : `+${pts}점`,
+            fontSize: st.fontSize,
+            fill: st.fill,
+            stroke: st.stroke,
+            glow: st.glow,
+            scale: st.scale,
+            alpha: 1,
+            vy: -1.55
+          });
+        }
+
+        checkSkillUnlock();
+        updateNextSkillHint();
+      }
+
+      function pickRandomSkillId(allowSpecial = true) {
+        if (allowSpecial && Math.random() < 0.20) {
+          return SPECIAL_SKILLS[Math.floor(Math.random() * SPECIAL_SKILLS.length)];
+        }
+        return NORMAL_SKILLS[Math.floor(Math.random() * NORMAL_SKILLS.length)];
+      }
+
+      function checkSkillUnlock() {
+        while (score >= nextSkillScore) {
+          grantSkill(pickRandomSkillId(true));
+          thresholdIdx++;
+          if (thresholdIdx < RANDOM_THRESHOLDS.length) {
+            nextSkillScore = RANDOM_THRESHOLDS[thresholdIdx];
+          } else {
+            nextSkillScore += REPEAT_STEP;
+          }
+        }
+      }
+
+      function grantSkill(skillId, silent = false) {
+        skillCounts[skillId] = (skillCounts[skillId] || 0) + 1;
+        const skill = SKILL_CATALOG[skillId];
+        if (!silent) {
+          popupQueue.push({ type: 'unlock', payload: skill });
+          processPopupQueue();
+        }
+        renderSkillDock();
+      }
+
+      function createSkillButton(skillId) {
+        const s = SKILL_CATALOG[skillId];
+        const count = skillCounts[skillId] || 0;
+        const isTargeted = targetingMode === skillId;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.title = `${s.name}: ${s.desc}`;
+        const borderCls = s.special
+          ? 'border-[2.5px] border-amber-300 shadow-[0_0_12px_rgba(251,191,36,0.8)]'
+          : 'border-2 border-white shadow-md';
+        btn.className = `skill-btn w-11 h-10 md:w-12 md:h-11 rounded-2xl bg-gradient-to-br ${s.color} text-white flex flex-col items-center justify-center ${borderCls} ${isTargeted ? 'active-mode' : ''}`;
+        btn.innerHTML = `
+          <span class="w-6 h-6 flex items-center justify-center">${SKILL_SVGS[skillId] || s.icon}</span>
+          <span class="text-[7.5px] font-extrabold leading-tight truncate max-w-[38px]">${s.name.split(' ')[0]}</span>
+          <span class="absolute -top-1.5 -right-1.5 min-w-[16px] h-[16px] px-1 rounded-full bg-slate-900 text-yellow-300 text-[9px] font-extrabold border ${s.special ? 'border-amber-300' : 'border-white'} flex items-center justify-center">×${count}</span>
+        `;
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          activateSkill(skillId);
+        });
+        return btn;
+      }
+
+      function renderSkillDock() {
+        skillDock.innerHTML = '';
+        const activeSpecials = SPECIAL_SKILLS.filter((id) => (skillCounts[id] || 0) > 0);
+        const activeNormals = NORMAL_SKILLS.filter((id) => (skillCounts[id] || 0) > 0);
+
+        if (activeSpecials.length === 0 && activeNormals.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'text-[10px] font-bold text-slate-500/80 bg-white/60 px-3 py-1.5 rounded-full border border-sky-200/70';
+          empty.textContent = '150점 달성 시 첫 랜덤 스킬 획득!';
+          skillDock.appendChild(empty);
+          return;
+        }
+
+        if (activeSpecials.length > 0) {
+          const spGroup = document.createElement('div');
+          spGroup.className = 'flex flex-row flex-wrap justify-center gap-1.5 p-1 rounded-2xl bg-amber-400/15 border border-amber-300/60';
+          activeSpecials.forEach((id) => spGroup.appendChild(createSkillButton(id)));
+          skillDock.appendChild(spGroup);
+        }
+
+        if (activeSpecials.length > 0 && activeNormals.length > 0) {
+          const spacer = document.createElement('div');
+          spacer.className = 'w-1.5 h-6 md:w-14 md:h-1.5 rounded-full bg-amber-300/50 shrink-0 my-0.5';
+          skillDock.appendChild(spacer);
+        }
+
+        if (activeNormals.length > 0) {
+          const nmGroup = document.createElement('div');
+          nmGroup.className = 'flex flex-row flex-wrap justify-center gap-1.5';
+          activeNormals.forEach((id) => nmGroup.appendChild(createSkillButton(id)));
+          skillDock.appendChild(nmGroup);
+        }
+      }
+
+      function consumeSkill(skillId) {
+        if ((skillCounts[skillId] || 0) > 0) {
+          skillCounts[skillId] -= 1;
+        }
+        targetingMode = null;
+        targetHintBadge.classList.add('hidden');
+        renderSkillDock();
+      }
+
+      function startFeverMode() {
+        playSkillSound(true);
+        triggerScreenFlash('rgba(245, 158, 11, 0.5)');
+        spawnJuicyBurst(GAME_W / 2, GAME_H / 2, '#fef08a', '#f97316', 9, 1.8);
+        showCenterSkillPopup({
+          emoji: '🔥',
+          title: '10초 점수 2배 피버!',
+          sub: '잠시 후 10초 동안 모든 합체 점수가 2배가 됩니다!',
+          duration: 1900,
+          onDone: () => {
+            feverUntil = performance.now() + FEVER_DURATION;
+            feverActive = true;
+            canvas.classList.add('fever-active');
+          }
+        });
+      }
+
+      // 1. PACHINKO (Smooth vertical reel scroll + flashing arcade marquee!)
+      let pachinkoScrollRaf = null;
+
+      function drawReelFrame(reelIdx, symbolIdxFloat, isStopped, finalTier) {
+        const rc = document.getElementById(`reel-canvas-${reelIdx}`);
+        if (!rc) return;
+        const rctx = rc.getContext('2d');
+        rctx.clearRect(0, 0, 72, 96);
+
+        if (isStopped) {
+          drawPillGraphic(rctx, finalTier, 36, 48, 27, 0, 1);
+          return;
+        }
+
+        const len = PACHINKO_SYMBOLS.length;
+        const baseIdx = Math.floor(symbolIdxFloat) % len;
+        const frac = symbolIdxFloat - Math.floor(symbolIdxFloat);
+        const yOff = frac * 76;
+
+        const curTier = PACHINKO_SYMBOLS[(baseIdx + len) % len];
+        const nextT = PACHINKO_SYMBOLS[(baseIdx + 1 + len) % len];
+
+        rctx.save();
+        rctx.globalAlpha = 0.85;
+        drawPillGraphic(rctx, curTier, 36, 48 + yOff, 26, 0, 1);
+        drawPillGraphic(rctx, nextT, 36, 48 + yOff - 76, 26, 0, 1);
+        rctx.restore();
+      }
+
+      function openPachinkoModal() {
+        isPachinkoSpinning = false;
+        pachinkoTimerIds.forEach((id) => clearTimeout(id));
+        pachinkoTimerIds = [];
+        if (pachinkoScrollRaf) cancelAnimationFrame(pachinkoScrollRaf);
+        leverArm.classList.remove('pulled');
+        pachinkoMarquee.style.borderColor = '#fbbf24';
+        pachinkoStatus.innerHTML = '<div class="text-xs font-extrabold text-yellow-200">레버를 눌러 3개 알약을 맞춰보세요!</div>';
+        [0, 1, 2].forEach((idx) => {
+          document.getElementById(`reel-box-${idx}`).classList.remove('stopped');
+          drawReelFrame(idx, 0, true, PACHINKO_SYMBOLS[idx % PACHINKO_SYMBOLS.length]);
+        });
+        pachinkoModal.classList.remove('hidden');
+        pachinkoModal.classList.add('flex');
+      }
+
+      function pullPachinkoLever() {
+        if (isPachinkoSpinning) return;
+        isPachinkoSpinning = true;
+        ensureAudio();
+        consumeSkill('pachinko');
+
+        leverArm.classList.add('pulled');
+        pachinkoStatus.innerHTML = '<div class="text-sm font-game text-amber-300 animate-pulse">두근두근! 행운의 조합은?!</div>';
+
+        const results = [
+          PACHINKO_SYMBOLS[Math.floor(Math.random() * PACHINKO_SYMBOLS.length)],
+          PACHINKO_SYMBOLS[Math.floor(Math.random() * PACHINKO_SYMBOLS.length)],
+          PACHINKO_SYMBOLS[Math.floor(Math.random() * PACHINKO_SYMBOLS.length)]
+        ];
+
+        const stopped = [false, false, false];
+        const offsets = [0, 1.7, 3.3];
+        let frameCount = 0;
+
+        const animateReels = () => {
+          frameCount++;
+          pachinkoMarquee.style.borderColor = frameCount % 12 < 6 ? '#f472b6' : '#facc15';
+          for (let i = 0; i < 3; i++) {
+            if (!stopped[i]) {
+              offsets[i] += 0.34;
+              drawReelFrame(i, offsets[i], false, 0);
+            }
+          }
+          if (frameCount % 5 === 0 && !stopped[2]) playReelTick(false);
+          if (!stopped[0] || !stopped[1] || !stopped[2]) {
+            pachinkoScrollRaf = requestAnimationFrame(animateReels);
+          } else {
+            pachinkoMarquee.style.borderColor = '#fbbf24';
+          }
+        };
+        pachinkoScrollRaf = requestAnimationFrame(animateReels);
+
+        [800, 1350, 1900].forEach((delay, idx) => {
+          const tid = setTimeout(() => {
+            stopped[idx] = true;
+            drawReelFrame(idx, 0, true, results[idx]);
+            document.getElementById(`reel-box-${idx}`).classList.add('stopped');
+            playReelTick(true);
+
+            if (idx === 2) {
+              const finishTid = setTimeout(() => resolvePachinkoResult(results), 450);
+              pachinkoTimerIds.push(finishTid);
+            }
+          }, delay);
+          pachinkoTimerIds.push(tid);
+        });
+      }
+
+      function resolvePachinkoResult(results) {
+        const [a, b, c] = results;
+        let summaryTitle = '';
+        let summarySub = '';
+        let badgeTier = a;
+
+        if (a === b && b === c) {
+          if (a === 10) {
+            summaryTitle = '👑 코스믹킹 잭팟!!';
+            summarySub = '하위 알약 일괄 승급 + 보너스 500점!';
+          } else if (a === 8) {
+            summaryTitle = '🌟 골드 로얄 잭팟!';
+            summarySub = '+300점 + 랜덤 스킬 2개 지급!';
+          } else if (a === 9) {
+            summaryTitle = '🌈 오로라 연쇄 잭팟!';
+            summarySub = '모든 같은 알약 쌍 동시 합체!';
+          } else {
+            summaryTitle = `💊 ${TIERS[a].name} 트리플!`;
+            summarySub = '12초간 4~5단계 대형 알약만 소환!';
+          }
+        } else if (a === b || b === c || a === c) {
+          badgeTier = a === b ? a : c;
+          summaryTitle = '✨ 아차상! 2개 일치!';
+          summarySub = '+100점 + 랜덤 스킬 1개 지급!';
+        } else {
+          badgeTier = null;
+          summaryTitle = '🎲 행운의 참가상!';
+          summarySub = '+50점 + 약병 미니 흔들기 발동!';
+        }
+
+        pachinkoStatus.innerHTML = `<div class="text-sm font-game text-yellow-300">${summaryTitle}</div><div class="text-[11px] font-bold text-white">${summarySub}</div>`;
+        playSkillSound(true);
+
+        const closeTid = setTimeout(() => {
+          pachinkoModal.classList.add('hidden');
+          pachinkoModal.classList.remove('flex');
+          isPachinkoSpinning = false;
+          applyPachinkoReward(results, summaryTitle, summarySub, badgeTier);
+        }, 1150);
+        pachinkoTimerIds.push(closeTid);
+      }
+
+      function applyPachinkoReward(results, title, sub, badgeTier) {
+        const [a, b, c] = results;
+        triggerScreenFlash('rgba(250, 204, 21, 0.55)');
+
+        if (a === b && b === c) {
+          if (a === 10) {
+            upgradeBoardFruits(fruits.length, 5);
+            addScore(500, GAME_W / 2, GAME_H / 2, false);
+          } else if (a === 8) {
+            addScore(300, GAME_W / 2, GAME_H / 2, false);
+            grantSkill(pickRandomSkillId(false), true);
+            grantSkill(pickRandomSkillId(false), true);
+          } else if (a === 9) {
+            mergeAllMatchingPairs();
+          } else {
+            showCenterSkillPopup({ tier: badgeTier, emoji: '🎰', title, sub, duration: 2500, onDone: activateBigSpawnBuff });
+            return;
+          }
+        } else if (a === b || b === c || a === c) {
+          addScore(100, GAME_W / 2, GAME_H / 2, false);
+          grantSkill(pickRandomSkillId(false), true);
+        } else {
+          addScore(50, GAME_W / 2, GAME_H / 2, false);
+          showCenterSkillPopup({ tier: badgeTier, emoji: '🎰', title, sub, duration: 2500, onDone: shakeBoardMini });
+          return;
+        }
+
+        showCenterSkillPopup({ tier: badgeTier, emoji: '🎰', title, sub, duration: 2500 });
+      }
+
+      // Helper Board Actions for Special Skills
+      function upgradeBoardFruits(maxCount = 3, maxTierCap = 8) {
+        let upgraded = 0;
+        const candidates = fruits.filter((f) => f.tier <= maxTierCap && f.tier < TIERS.length - 1);
+        for (let i = 0; i < candidates.length && upgraded < maxCount; i++) {
+          const f = candidates[i];
+          f.tier += 1;
+          f.r = TIERS[f.tier].r;
+          f.mass = f.r * f.r;
+          f.scale = 0.65;
+          spawnJuicyBurst(f.x, f.y, TIERS[f.tier].c1, TIERS[f.tier].c2, f.tier, 1.3);
+          upgraded++;
+        }
+      }
+
+      function mergeAllMatchingPairs() {
+        const used = new Set();
+        for (let i = 0; i < fruits.length; i++) {
+          if (used.has(fruits[i]) || fruits[i].isMerging) continue;
+          for (let j = i + 1; j < fruits.length; j++) {
+            if (!used.has(fruits[j]) && !fruits[j].isMerging && fruits[i].tier === fruits[j].tier) {
+              used.add(fruits[i]);
+              used.add(fruits[j]);
+              fruits[i].isMerging = true;
+              fruits[j].isMerging = true;
+              beams.push({ x1: fruits[i].x, y1: fruits[i].y, x2: fruits[j].x, y2: fruits[j].y, color: '#f472b6', alpha: 1 });
+              pendingMerges.push([fruits[i], fruits[j]]);
+              break;
+            }
+          }
+        }
+      }
+
+      function cleanLowTierFruits(maxTier = 2) {
+        const removed = fruits.filter((f) => f.tier <= maxTier);
+        fruits = fruits.filter((f) => f.tier > maxTier);
+        removed.forEach((f) => {
+          spawnJuicyBurst(f.x, f.y, TIERS[f.tier].c1, TIERS[f.tier].c2, f.tier, 1.4);
+        });
+      }
+
+      function activateBigSpawnBuff() {
+        spawnBuffMode = 'big';
+        spawnBuffDuration = 12000;
+        spawnBuffUntil = performance.now() + 12000;
+        buffLabelText.textContent = '💊 대형 알약 소환!';
+        nextTier = Math.random() < 0.5 ? 3 : 4;
+        renderNextPreview();
+      }
+
+      function shakeBoardMini() {
+        shakeFrames = 18;
+        for (const f of fruits) {
+          f.vx += (Math.random() - 0.5) * 320;
+          f.vy -= 130 + Math.random() * 100;
+        }
+      }
+
+      // 2. HI-RES SWIPE ROULETTE (Retina crisp + ultra-fast ~1.8s spin!)
+      function drawRouletteWheel() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const cssSize = 260;
+        if (rouletteCanvas.width !== cssSize * dpr) {
+          rouletteCanvas.width = cssSize * dpr;
+          rouletteCanvas.height = cssSize * dpr;
+        }
+        rouletteCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        const cx = cssSize / 2;
+        const cy = cssSize / 2;
+        const r = 114;
+        const sliceAngle = (Math.PI * 2) / ROULETTE_SLICES.length;
+
+        rouletteCtx.clearRect(0, 0, cssSize, cssSize);
+
+        // Outer metallic gold bezel
+        const rimGrad = rouletteCtx.createLinearGradient(0, 0, cssSize, cssSize);
+        rimGrad.addColorStop(0, '#fef08a');
+        rimGrad.addColorStop(0.5, '#f59e0b');
+        rimGrad.addColorStop(1, '#b45309');
+        rouletteCtx.beginPath();
+        rouletteCtx.arc(cx, cy, r + 13, 0, Math.PI * 2);
+        rouletteCtx.fillStyle = rimGrad;
+        rouletteCtx.fill();
+
+        rouletteCtx.beginPath();
+        rouletteCtx.arc(cx, cy, r + 3, 0, Math.PI * 2);
+        rouletteCtx.fillStyle = '#0f172a';
+        rouletteCtx.fill();
+
+        ROULETTE_SLICES.forEach((sl, i) => {
+          const start = rouletteAngle + i * sliceAngle - Math.PI / 2;
+          const end = start + sliceAngle;
+
+          rouletteCtx.beginPath();
+          rouletteCtx.moveTo(cx, cy);
+          rouletteCtx.arc(cx, cy, r, start, end);
+          rouletteCtx.closePath();
+          rouletteCtx.fillStyle = sl.color;
+          rouletteCtx.fill();
+          rouletteCtx.lineWidth = 2.2;
+          rouletteCtx.strokeStyle = 'rgba(255,255,255,0.92)';
+          rouletteCtx.stroke();
+
+          rouletteCtx.save();
+          rouletteCtx.translate(cx, cy);
+          rouletteCtx.rotate(start + sliceAngle / 2);
+          rouletteCtx.textAlign = 'right';
+          rouletteCtx.font = '800 11.5px Inter, sans-serif';
+          rouletteCtx.lineWidth = 3.5;
+          rouletteCtx.strokeStyle = 'rgba(15, 23, 42, 0.72)';
+          rouletteCtx.strokeText(sl.label, r - 10, 4);
+          rouletteCtx.fillStyle = '#ffffff';
+          rouletteCtx.fillText(sl.label, r - 10, 4);
+          rouletteCtx.restore();
+        });
+
+        // Inner glossy ring
+        rouletteCtx.beginPath();
+        rouletteCtx.arc(cx, cy, r, 0, Math.PI * 2);
+        rouletteCtx.lineWidth = 3;
+        rouletteCtx.strokeStyle = 'rgba(255,255,255,0.6)';
+        rouletteCtx.stroke();
+
+        // Rim studs
+        for (let i = 0; i < 16; i++) {
+          const ang = rouletteAngle + (Math.PI * 2 * i) / 16;
+          rouletteCtx.beginPath();
+          rouletteCtx.arc(cx + Math.cos(ang) * (r + 8), cy + Math.sin(ang) * (r + 8), 3.2, 0, Math.PI * 2);
+          rouletteCtx.fillStyle = i % 2 === 0 ? '#fef08a' : '#ffffff';
+          rouletteCtx.fill();
+        }
+
+        // Center hub
+        rouletteCtx.beginPath();
+        rouletteCtx.arc(cx, cy, 24, 0, Math.PI * 2);
+        rouletteCtx.fillStyle = '#0f172a';
+        rouletteCtx.fill();
+        rouletteCtx.lineWidth = 3.5;
+        rouletteCtx.strokeStyle = '#fde047';
+        rouletteCtx.stroke();
+        rouletteCtx.fillStyle = '#fde047';
+        rouletteCtx.font = '800 10px Inter, sans-serif';
+        rouletteCtx.textAlign = 'center';
+        rouletteCtx.fillText('SWIPE', cx, cy + 3.5);
+      }
+
+      function openRouletteModal() {
+        isRouletteSpinning = false;
+        rouletteLastSlice = -1;
+        rouletteStatus.innerHTML = '<div class="text-xs font-extrabold text-yellow-200">손가락으로 룰렛을 휙 스와이프하세요!</div>';
+        drawRouletteWheel();
+        rouletteModal.classList.remove('hidden');
+        rouletteModal.classList.add('flex');
+      }
+
+      function launchRouletteSpin() {
+        if (isRouletteSpinning) return;
+        isRouletteSpinning = true;
+        ensureAudio();
+        consumeSkill('roulette');
+
+        rouletteStatus.innerHTML = '<div class="text-sm font-game text-pink-300 animate-pulse">초고속 회전 중!</div>';
+
+        const startAngle = rouletteAngle;
+        const totalSpin = (Math.PI * 2) * (6 + Math.random() * 2); // 6~8 fast rotations
+        const duration = 1850; // Crisp 1.85 seconds total!
+        const startTime = performance.now();
+
+        const stepWheel = (now) => {
+          const t = Math.min(1, (now - startTime) / duration);
+          // Fast initial burst, crisp snappy stop
+          const ease = 1 - Math.pow(1 - t, 3.4);
+          rouletteAngle = startAngle + totalSpin * ease;
+          drawRouletteWheel();
+
+          const sliceAngle = (Math.PI * 2) / ROULETTE_SLICES.length;
+          const norm = (((-rouletteAngle) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+          const curIdx = Math.floor(norm / sliceAngle) % ROULETTE_SLICES.length;
+          if (curIdx !== rouletteLastSlice) {
+            rouletteLastSlice = curIdx;
+            playReelTick(false);
+          }
+
+          if (t < 1) {
+            rouletteRaf = requestAnimationFrame(stepWheel);
+          } else {
+            isRouletteSpinning = false;
+            playReelTick(true);
+            const winSlice = ROULETTE_SLICES[curIdx];
+            rouletteStatus.innerHTML = `<div class="text-base font-game text-yellow-300">${winSlice.label} 당첨!</div>`;
+            playSkillSound(true);
+
+            setTimeout(() => {
+              rouletteModal.classList.add('hidden');
+              rouletteModal.classList.remove('flex');
+              applyRouletteReward(winSlice);
+            }, 700);
+          }
+        };
+        if (rouletteRaf) cancelAnimationFrame(rouletteRaf);
+        rouletteRaf = requestAnimationFrame(stepWheel);
+      }
+
+      function applyRouletteReward(slice) {
+        triggerScreenFlash('rgba(236, 72, 153, 0.45)');
+        let title = slice.label;
+        let sub = '';
+
+        if (slice.key === 'jackpot') {
+          addScore(500, GAME_W / 2, GAME_H / 2, false);
+          grantSkill(pickRandomSkillId(false), true);
+          sub = '보너스 500점 + 랜덤 스킬 1개 지급!';
+        } else if (slice.key === 'fever') {
+          startFeverMode();
+          return;
+        } else if (slice.key === 'magnetAll') {
+          mergeAllMatchingPairs();
+          sub = '판 위 모든 같은 알약 쌍 동시 합체!';
+        } else if (slice.key === 'cleanLow') {
+          cleanLowTierFruits(2);
+          sub = '1~3단계 하위 알약을 깔끔하게 청소했어요!';
+        } else if (slice.key === 'upgrade3') {
+          upgradeBoardFruits(3, 8);
+          sub = '판 위 알약 최대 3개가 +1단계 진화했어요!';
+        } else if (slice.key === 'skills2') {
+          grantSkill(pickRandomSkillId(false), true);
+          grantSkill(pickRandomSkillId(false), true);
+          sub = '일반 랜덤 스킬 2개가 슬롯에 추가됐어요!';
+        } else if (slice.key === 'pts250') {
+          addScore(250, GAME_W / 2, GAME_H / 2, false);
+          sub = '보너스 250점 즉시 획득!';
+        } else {
+          addScore(100, GAME_W / 2, GAME_H / 2, false);
+          sub = '잠시 후 약병 흔들기 + 보너스 100점!';
+          showCenterSkillPopup({ emoji: '🎡', title, sub, duration: 2100, onDone: shakeBoardMini });
+          return;
+        }
+
+        showCenterSkillPopup({ emoji: '🎡', title, sub, duration: 2100 });
+      }
+
+      // Swipe gesture on roulette canvas
+      let rouletteDragStart = null;
+      rouletteCanvas.addEventListener('pointerdown', (e) => {
+        if (isRouletteSpinning) return;
+        rouletteDragStart = { x: e.clientX, y: e.clientY, t: performance.now() };
+      });
+      rouletteCanvas.addEventListener('pointerup', (e) => {
+        if (!rouletteDragStart || isRouletteSpinning) return;
+        const dx = e.clientX - rouletteDragStart.x;
+        const dy = e.clientY - rouletteDragStart.y;
+        const dist = Math.hypot(dx, dy);
+        const dt = Math.max(40, performance.now() - rouletteDragStart.t);
+        rouletteDragStart = null;
+        if (dist > 18) {
+          launchRouletteSpin();
+        }
+      });
+
+      // 3. GOLDEN CAPSULE 3-PICK (Diagonal Golden Pill SVG + Sick Child Reaction)
+      const GOLDEN_PILL_SVG = `
+        <svg viewBox="0 0 64 64" class="w-14 h-14 drop-shadow-md">
+          <defs>
+            <linearGradient id="gp1" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#fef9c3"/>
+              <stop offset="50%" stop-color="#facc15"/>
+              <stop offset="100%" stop-color="#b45309"/>
+            </linearGradient>
+            <linearGradient id="gp2" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#ffffff"/>
+              <stop offset="100%" stop-color="#fde68a"/>
+            </linearGradient>
+          </defs>
+          <g transform="rotate(-45 32 32)">
+            <rect x="18" y="6" width="28" height="26" rx="14" fill="url(#gp2)" stroke="#b45309" stroke-width="2.5"/>
+            <rect x="18" y="30" width="28" height="28" rx="14" fill="url(#gp1)" stroke="#92400e" stroke-width="2.5"/>
+            <rect x="17" y="29" width="30" height="5" rx="2" fill="#d97706"/>
+            <ellipse cx="26" cy="17" rx="3" ry="6" fill="rgba(255,255,255,0.8)"/>
+          </g>
+        </svg>
+      `;
+
+      function openCapsuleModal() {
+        capsuleOpened = false;
+        const pool = [
+          { rank: '🥇', name: '1등 특효약', desc: '+400점 + 랜덤 스킬 2개', key: 'gold',   avatar: '😆', anim: 'animate-bounce', title: '효과가 굉장했다!', sub: '아이가 완전히 나아서 방방 뛰어요!' },
+          { rank: '🥈', name: '2등 일반약', desc: '1~3단계 청소 + 150점',  key: 'silver', avatar: '😊', anim: '',               title: '효과가 적당했다.', sub: '아이가 환하게 웃으며 감사 인사를 해요!' },
+          { rank: '🥉', name: '3등 약한약', desc: '12초 대형 소환 + 120점', key: 'bronze', avatar: '😷', anim: '',               title: '효과가 별로였다...', sub: '아이가 여전히 콜록콜록 아파해요' }
+        ];
+        for (let i = pool.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [pool[i], pool[j]] = [pool[j], pool[i]];
+        }
+        capsuleRewards = pool;
+
+        const childAvatar = document.getElementById('child-avatar');
+        const childTitle = document.getElementById('child-speech-title');
+        const childSub = document.getElementById('child-speech-sub');
+        childAvatar.textContent = '🤒';
+        childAvatar.className = 'w-16 h-16 rounded-2xl bg-sky-100 border-2 border-white flex items-center justify-center text-4xl shrink-0 shadow';
+        childTitle.textContent = '콜록콜록... 너무 아파요!';
+        childTitle.className = 'font-game text-base text-yellow-200 leading-tight';
+        childSub.textContent = '효과 좋은 황금 캡슐을 골라주세요';
+
+        document.querySelectorAll('.cap-btn').forEach((btn, i) => {
+          btn.disabled = false;
+          btn.classList.add('cap-float');
+          btn.classList.remove('cap-opened', 'opacity-50');
+          btn.innerHTML = `${GOLDEN_PILL_SVG}<span class="font-game text-xs text-yellow-200 mt-1">${i + 1}번 캡슐</span>`;
+        });
+        capsuleModal.classList.remove('hidden');
+        capsuleModal.classList.add('flex');
+      }
+
+      function pickGoldenCapsule(idx) {
+        if (capsuleOpened) return;
+        capsuleOpened = true;
+        ensureAudio();
+        consumeSkill('capsulePick');
+
+        const chosen = capsuleRewards[idx];
+        document.querySelectorAll('.cap-btn').forEach((btn, i) => {
+          btn.disabled = true;
+          btn.classList.remove('cap-float');
+          const r = capsuleRewards[i];
+          if (i === idx) {
+            btn.classList.add('cap-opened');
+            btn.innerHTML = `
+              <div class="w-14 h-14 rounded-full bg-white border-4 border-yellow-300 shadow-lg flex items-center justify-center text-3xl mb-1">${r.rank}</div>
+              <span class="font-game text-xs text-yellow-300">${r.name}</span>
+            `;
+          } else {
+            btn.classList.add('opacity-50');
+            btn.innerHTML = `
+              <div class="w-12 h-12 rounded-full bg-slate-700 border border-slate-500 flex items-center justify-center text-2xl mb-1">${r.rank}</div>
+              <span class="text-[10px] font-bold text-slate-300">${r.name}</span>
+            `;
+          }
+        });
+
+        const childAvatar = document.getElementById('child-avatar');
+        const childTitle = document.getElementById('child-speech-title');
+        const childSub = document.getElementById('child-speech-sub');
+        childAvatar.textContent = chosen.avatar;
+        childAvatar.className = `w-16 h-16 rounded-2xl bg-white border-2 border-yellow-300 flex items-center justify-center text-4xl shrink-0 shadow ${chosen.anim}`;
+        childTitle.textContent = chosen.title;
+        childTitle.className = `font-game text-lg leading-tight ${chosen.key === 'gold' ? 'text-yellow-300' : chosen.key === 'silver' ? 'text-emerald-300' : 'text-rose-300'}`;
+        childSub.textContent = chosen.sub;
+
+        if (chosen.key === 'gold') playSkillSound(true);
+        else playSkillSound(false);
+
+        setTimeout(() => {
+          capsuleModal.classList.add('hidden');
+          capsuleModal.classList.remove('flex');
+          triggerScreenFlash('rgba(250, 204, 21, 0.5)');
+          if (chosen.key === 'gold') {
+            addScore(400, GAME_W / 2, GAME_H / 2, false);
+            grantSkill(pickRandomSkillId(false), true);
+            grantSkill(pickRandomSkillId(false), true);
+          } else if (chosen.key === 'silver') {
+            cleanLowTierFruits(2);
+            addScore(150, GAME_W / 2, GAME_H / 2, false);
+          } else {
+            addScore(120, GAME_W / 2, GAME_H / 2, false);
+            showCenterSkillPopup({
+              emoji: chosen.avatar,
+              title: `${chosen.rank} ${chosen.title}`,
+              sub: `${chosen.desc}`,
+              duration: 2800,
+              onDone: activateBigSpawnBuff
+            });
+            return;
+          }
+          showCenterSkillPopup({
+            emoji: chosen.avatar,
+            title: `${chosen.rank} ${chosen.title}`,
+            sub: `${chosen.desc}`,
+            duration: 2800
+          });
+        }, 1750);
+      }
+
+      // 4. MEDICINE POUCH SCISSOR TIMING
+      const POUCH_TEAR_Y = 72;
+
+      function openPouchModal() {
+        pouchState = 'ready';
+        pouchScissorY = 36;
+        pouchScissorDir = 1;
+        pouchCutAnim = 0;
+        pouchFlipAngle = 0;
+        pouchSpillPills = [];
+        btnCutPouch.disabled = false;
+        btnCutPouch.textContent = '✂️ 지금 자르기!';
+        pouchStatus.innerHTML = '<div class="text-xs font-extrabold text-emerald-200">타이밍을 맞춰 봉투를 깔끔하게 뜯어보세요!</div>';
+        pouchModal.classList.remove('hidden');
+        pouchModal.classList.add('flex');
+
+        if (pouchRaf) cancelAnimationFrame(pouchRaf);
+        pouchRaf = requestAnimationFrame(loopPouch);
+      }
+
+      function loopPouch() {
+        if (pouchModal.classList.contains('hidden')) return;
+        const w = pouchCanvas.width;
+        const h = pouchCanvas.height;
+        pouchCtx.clearRect(0, 0, w, h);
+
+        if (pouchState === 'ready') {
+          pouchScissorY += pouchScissorDir * 3.1;
+          if (pouchScissorY > 180) { pouchScissorY = 180; pouchScissorDir = -1; }
+          if (pouchScissorY < 32) { pouchScissorY = 32; pouchScissorDir = 1; }
+        } else if (pouchState === 'cut') {
+          pouchCutAnim += 0.08;
+          if (pouchCutAnim >= 1) {
+            pouchState = 'flipping';
+          }
+        } else if (pouchState === 'flipping') {
+          pouchFlipAngle += (Math.PI - pouchFlipAngle) * 0.14;
+          if (Math.abs(Math.PI - pouchFlipAngle) < 0.04) {
+            pouchFlipAngle = Math.PI;
+            pouchState = 'done';
+            if (pouchOutcome !== 'miss') {
+              pouchSpillPills = [
+                { x: 115, y: 120, vx: -1.2, vy: 1.5, tier: 4 },
+                { x: 140, y: 125, vx: 0.2,  vy: 2.2, tier: 6 },
+                { x: 165, y: 120, vx: 1.3,  vy: 1.7, tier: 8 }
+              ];
+            }
+            finishPouchResult();
+          }
+        }
+
+        // Target Timing Zone Indicator on left
+        pouchCtx.fillStyle = 'rgba(250, 204, 21, 0.28)';
+        pouchCtx.fillRect(14, POUCH_TEAR_Y - 12, 30, 24);
+        pouchCtx.strokeStyle = '#facc15';
+        pouchCtx.lineWidth = 2;
+        pouchCtx.strokeRect(14, POUCH_TEAR_Y - 12, 30, 24);
+
+        // Draw Medicine Pouch (rotates 180 deg when flipping!)
+        pouchCtx.save();
+        pouchCtx.translate(152, 122);
+        pouchCtx.rotate(pouchFlipAngle);
+
+        // Pouch body
+        pouchCtx.fillStyle = '#fefce8';
+        pouchCtx.strokeStyle = '#0d9488';
+        pouchCtx.lineWidth = 3;
+        pouchCtx.beginPath();
+        pouchCtx.roundRect(-64, -76, 128, 152, 12);
+        pouchCtx.fill();
+        pouchCtx.stroke();
+
+        // Top tear strip (detaches if cut succeeded!)
+        if (pouchOutcome === 'miss' || pouchState === 'ready' || pouchState === 'cut') {
+          pouchCtx.fillStyle = '#ccfbf1';
+          pouchCtx.fillRect(-62, -74, 124, 24);
+        }
+
+        // Perforated tear line
+        pouchCtx.beginPath();
+        pouchCtx.setLineDash([5, 4]);
+        pouchCtx.moveTo(-64, -50);
+        pouchCtx.lineTo(64, -50);
+        pouchCtx.strokeStyle = '#f59e0b';
+        pouchCtx.lineWidth = 2.5;
+        pouchCtx.stroke();
+        pouchCtx.setLineDash([]);
+
+        // Pouch label
+        pouchCtx.fillStyle = '#0f766e';
+        pouchCtx.font = '800 13px Inter, sans-serif';
+        pouchCtx.textAlign = 'center';
+        pouchCtx.fillText('약봉투 💊 1회분', 0, -14);
+
+        // Pill silhouettes inside pouch
+        if (pouchSpillPills.length === 0) {
+          drawPillGraphic(pouchCtx, 3, -24, 24, 14, 0.2, 1);
+          drawPillGraphic(pouchCtx, 5, 18, 28, 15, -0.3, 1);
+          drawPillGraphic(pouchCtx, 8, -2, 46, 13, 0.1, 1);
+        }
+        pouchCtx.restore();
+
+        // Spilling pills after upside-down flip!
+        pouchSpillPills.forEach((sp) => {
+          sp.x += sp.vx;
+          sp.y += sp.vy;
+          sp.vy += 0.22;
+          drawPillGraphic(pouchCtx, sp.tier, sp.x, sp.y, 16, sp.y * 0.05, 1);
+        });
+
+        // Oscillating / Snipping Scissor
+        const scissorX = pouchState === 'ready' ? 28 : 28 + pouchCutAnim * 195;
+        pouchCtx.font = '28px sans-serif';
+        pouchCtx.textAlign = 'center';
+        pouchCtx.fillText('✂️', scissorX, pouchScissorY + 10);
+
+        if (pouchState !== 'done' || pouchSpillPills.length > 0) {
+          pouchRaf = requestAnimationFrame(loopPouch);
+        }
+      }
+
+      function cutMedicinePouch() {
+        if (pouchState !== 'ready') return;
+        ensureAudio();
+        consumeSkill('pouchTear');
+        btnCutPouch.disabled = true;
+
+        const diff = Math.abs(pouchScissorY - POUCH_TEAR_Y);
+        if (diff <= 14) {
+          pouchOutcome = 'perfect';
+          pouchStatus.innerHTML = '<div class="text-base font-game text-yellow-300">🌟 PERFECT! 절취선 완벽 절단!</div>';
+        } else if (diff <= 30) {
+          pouchOutcome = 'good';
+          pouchStatus.innerHTML = '<div class="text-base font-game text-emerald-300">👍 GOOD! 봉투가 열렸어요!</div>';
+        } else {
+          pouchOutcome = 'miss';
+          pouchStatus.innerHTML = '<div class="text-base font-game text-rose-300">😅 MISS! 봉투가 덜 뜯어졌어요...</div>';
+        }
+
+        playReelTick(true);
+        pouchState = 'cut';
+      }
+
+      function finishPouchResult() {
+        if (pouchOutcome !== 'miss') playSkillSound(true);
+        setTimeout(() => {
+          pouchModal.classList.add('hidden');
+          pouchModal.classList.remove('flex');
+          if (pouchRaf) cancelAnimationFrame(pouchRaf);
+          triggerScreenFlash('rgba(16, 185, 129, 0.45)');
+
+          if (pouchOutcome === 'perfect') {
+            addScore(450, GAME_W / 2, GAME_H / 2, false);
+            grantSkill(pickRandomSkillId(false), true);
+            upgradeBoardFruits(3, 8);
+            showCenterSkillPopup({
+              emoji: '🌟',
+              title: '🧧 약봉투 PERFECT!',
+              sub: '+450점 + 랜덤 스킬 + 알약 3개 승급!',
+              duration: 2200
+            });
+          } else if (pouchOutcome === 'good') {
+            addScore(200, GAME_W / 2, GAME_H / 2, false);
+            grantSkill(pickRandomSkillId(false), true);
+            showCenterSkillPopup({
+              emoji: '👍',
+              title: '🧧 약봉투 GOOD!',
+              sub: '+200점 + 랜덤 스킬 1개 획득!',
+              duration: 2100
+            });
+          } else {
+            addScore(50, GAME_W / 2, GAME_H / 2, false);
+            showCenterSkillPopup({
+              emoji: '😅',
+              title: '봉투가 안 뜯어졌어요!',
+              sub: '아쉽지만 위로 보너스 +50점!',
+              duration: 2000
+            });
+          }
+        }, 1250);
+      }
+
+      function activateSkill(skillId) {
+        if (isGameOver || isModalOpen() || (skillCounts[skillId] || 0) <= 0) return;
+        ensureAudio();
+
+        if (skillId === 'pachinko') { openPachinkoModal(); return; }
+        if (skillId === 'roulette') { openRouletteModal(); return; }
+        if (skillId === 'capsulePick') { openCapsuleModal(); return; }
+        if (skillId === 'pouchTear') { openPouchModal(); return; }
+        if (skillId === 'fever') {
+          consumeSkill('fever');
+          startFeverMode();
+          return;
+        }
+
+        if (skillId === 'clearType' || skillId === 'tweezer') {
+          if (fruits.length === 0) {
+            showToast('판 위에 제거할 알약이 없어요!');
+            return;
+          }
+          if (targetingMode === skillId) {
+            targetingMode = null;
+            targetHintBadge.classList.add('hidden');
+            renderSkillDock();
+            return;
+          }
+          targetingMode = skillId;
+          targetHintBadge.textContent = skillId === 'clearType' ? '🧹 싹쓸이할 알약 터치!' : '✂️ 싹둑할 알약 1개 터치!';
+          targetHintBadge.classList.remove('hidden');
+          renderSkillDock();
+          return;
+        }
+
+        if (skillId === 'sameSpawn') {
+          const locked = currentTier;
+          consumeSkill(skillId);
+          playSkillSound();
+          triggerScreenFlash('rgba(167, 139, 250, 0.45)');
+          spawnJuicyBurst(aimX, DROP_Y, '#f0abfc', '#8b5cf6', locked, 1.5);
+          showCenterSkillPopup({
+            tier: locked,
+            title: '🎯 연속 동일 소환!',
+            sub: `잠시 후 '${TIERS[locked].name}'만 8초 동안 계속 나옵니다!`,
+            duration: 1900,
+            onDone: () => {
+              sameSpawnLockedTier = locked;
+              spawnBuffMode = 'same';
+              spawnBuffDuration = 8000;
+              spawnBuffUntil = performance.now() + 8000;
+              buffLabelText.textContent = '🎯 동일 알약 소환!';
+              nextTier = locked;
+              renderNextPreview();
+            }
+          });
+          return;
+        }
+
+        if (skillId === 'magnet') {
+          let pair = null;
+          for (let i = 0; i < fruits.length && !pair; i++) {
+            for (let j = i + 1; j < fruits.length; j++) {
+              if (fruits[i].tier === fruits[j].tier && !fruits[i].isMerging && !fruits[j].isMerging) {
+                pair = [fruits[i], fruits[j]];
+                break;
+              }
+            }
+          }
+          if (!pair) {
+            showToast('현재 합칠 수 있는 같은 알약 쌍이 없어요!');
+            return;
+          }
+          beams.push({ x1: pair[0].x, y1: pair[0].y, x2: pair[1].x, y2: pair[1].y, color: '#38bdf8', alpha: 1 });
+          spawnJuicyBurst(pair[0].x, pair[0].y, '#bae6fd', '#0284c7', pair[0].tier, 1.4);
+          spawnJuicyBurst(pair[1].x, pair[1].y, '#bae6fd', '#0284c7', pair[1].tier, 1.4);
+          triggerScreenFlash('rgba(56, 189, 248, 0.45)');
+
+          pair[0].isMerging = true;
+          pair[1].isMerging = true;
+          pendingMerges.push(pair);
+          consumeSkill(skillId);
+
+          const nextT = Math.min(TIERS.length - 1, pair[0].tier + 1);
+          showCenterSkillPopup({
+            tier: nextT,
+            title: '🧲 자석 강제 합체!',
+            sub: `'${TIERS[nextT].name}'(으)로 즉시 진화했어요!`,
+            duration: 2000
+          });
+          return;
+        }
+
+        if (skillId === 'shake') {
+          if (fruits.length === 0) {
+            showToast('흔들 알약이 없어요!');
+            return;
+          }
+          consumeSkill(skillId);
+          playSkillSound();
+          showCenterSkillPopup({
+            emoji: '🫨',
+            title: '약병 대지진 발동!',
+            sub: '잠시 후 약병이 강하게 흔들립니다!',
+            duration: 1800,
+            onDone: () => {
+              shakeFrames = 28;
+              triggerScreenFlash('rgba(251, 191, 36, 0.4)');
+              for (const f of fruits) {
+                f.vx += (Math.random() - 0.5) * 480;
+                f.vy -= 190 + Math.random() * 140;
+                spawnJuicyBurst(f.x, f.y, '#fef08a', '#f59e0b', 1, 0.8);
+              }
+            }
+          });
+        }
+      }
+
+      function handleTargetingTap(gx, gy) {
+        if (!targetingMode) return false;
+        let hit = null;
+        for (let i = fruits.length - 1; i >= 0; i--) {
+          const f = fruits[i];
+          const dx = gx - f.x;
+          const dy = gy - f.y;
+          if (dx * dx + dy * dy <= (f.r + 10) * (f.r + 10)) {
+            hit = f;
+            break;
+          }
+        }
+        if (!hit) {
+          showToast('알약을 정확히 터치해주세요!');
+          return true;
+        }
+
+        const skillId = targetingMode;
+        const targetTier = hit.tier;
+        const info = TIERS[targetTier];
+
+        if (skillId === 'clearType') {
+          const removed = fruits.filter((f) => f.tier === targetTier);
+          fruits = fruits.filter((f) => f.tier !== targetTier);
+          triggerScreenFlash('rgba(244, 63, 94, 0.48)');
+          shakeFrames = 14;
+          removed.forEach((f) => {
+            beams.push({ x1: hit.x, y1: hit.y, x2: f.x, y2: f.y, color: info.c2, alpha: 1 });
+            spawnJuicyBurst(f.x, f.y, info.c1, info.c2, targetTier, 1.65);
+          });
+          playSkillSound();
+          showCenterSkillPopup({
+            tier: targetTier,
+            title: `🧹 ${info.name} 싹쓸이!`,
+            sub: `${removed.length}개의 알약이 한 번에 사라졌어요!`,
+            duration: 2100
+          });
+        } else if (skillId === 'tweezer') {
+          fruits = fruits.filter((f) => f !== hit);
+          triggerScreenFlash('rgba(16, 185, 129, 0.4)');
+          spawnJuicyBurst(hit.x, hit.y, info.c1, info.c2, targetTier, 1.8);
+          playSkillSound();
+          showCenterSkillPopup({
+            tier: targetTier,
+            title: `✂️ ${info.name} 싹둑!`,
+            sub: `선택한 알약 1개를 깔끔하게 없앴어요!`,
+            duration: 2000
+          });
+        }
+
+        consumeSkill(skillId);
+        return true;
+      }
+
+      function processPendingMerges() {
+        if (pendingMerges.length === 0) return;
+        const merges = pendingMerges.splice(0, pendingMerges.length);
+        for (const [a, b] of merges) {
+          const idxA = fruits.indexOf(a);
+          const idxB = fruits.indexOf(b);
+          if (idxA === -1 || idxB === -1) continue;
+
+          const tier = a.tier;
+          const mx = (a.x + b.x) / 2;
+          const my = (a.y + b.y) / 2;
+
+          fruits = fruits.filter((f) => f !== a && f !== b);
+
+          if (tier < TIERS.length - 1) {
+            const nextT = tier + 1;
+            const r = TIERS[nextT].r;
+            const clampedX = Math.max(r + 2, Math.min(GAME_W - r - 2, mx));
+            const clampedY = Math.min(GAME_H - r - 2, my);
+            const merged = createFruitBody(nextT, clampedX, clampedY, 0.65);
+            fruits.push(merged);
+            addScore(TIERS[nextT].score, clampedX, clampedY - r * 0.35, true);
+            spawnJuicyBurst(clampedX, clampedY, TIERS[nextT].c1, TIERS[nextT].c2, nextT, 1.15);
+            playMergeSound(nextT);
+            triggerHaptic(16);
+          } else {
+            addScore(150, mx, my, true);
+            spawnJuicyBurst(mx, my, '#c7d2fe', '#4f46e5', 12, 1.5);
+            playMergeSound(11);
+            triggerHaptic([25, 30, 40]);
+          }
+        }
+      }
+
+      function dropFruit() {
+        if (!canDrop || isGameOver || isModalOpen() || targetingMode) return;
+        canDrop = false;
+
+        const r = TIERS[currentTier].r;
+        const clampedX = Math.max(r + 4, Math.min(GAME_W - r - 4, aimX));
+        const body = createFruitBody(currentTier, clampedX, DROP_Y, 0.88);
+        fruits.push(body);
+        playDropSound();
+
+        currentTier = nextTier;
+        nextTier = randomSpawnTier();
+        aimX = Math.max(TIERS[currentTier].r + 4, Math.min(GAME_W - TIERS[currentTier].r - 4, aimX));
+        renderNextPreview();
+
+        setTimeout(() => {
+          canDrop = true;
+        }, 380);
+      }
+
+      function resetGame() {
+        score = 0;
+        highestTierReached = 0;
+        scoreEl.textContent = '0';
+        dangerTimer = 0;
+        isGameOver = false;
+        canDrop = true;
+        fruits = [];
+        particles = [];
+        shockwaves = [];
+        beams = [];
+        floatingTexts = [];
+        pendingMerges = [];
+        skillCounts = {};
+        thresholdIdx = 0;
+        nextSkillScore = RANDOM_THRESHOLDS[0];
+        targetingMode = null;
+        targetHintBadge.classList.add('hidden');
+        spawnBuffMode = null;
+        spawnBuffUntil = 0;
+        feverUntil = 0;
+        feverActive = false;
+        canvas.classList.remove('fever-active');
+        feverBanner.classList.add('hidden'); resizeCanvas();
+        activeBuffBanner.classList.add('hidden'); resizeCanvas();
+        currentTier = randomSpawnTier();
+        nextTier = randomSpawnTier();
+        aimX = GAME_W / 2;
+        gameoverModal.classList.add('hidden');
+        gameoverModal.classList.remove('flex');
+        renderSkillDock();
+        renderNextPreview();
+        renderLiveLeaderboard();
+        updateNextSkillHint();
+      }
+
+      function drawSparkleStar(targetCtx, sx, sy, size, color) {
+        targetCtx.save();
+        targetCtx.translate(sx, sy);
+        targetCtx.fillStyle = color;
+        targetCtx.beginPath();
+        targetCtx.moveTo(0, -size);
+        targetCtx.lineTo(size * 0.28, -size * 0.28);
+        targetCtx.lineTo(size, 0);
+        targetCtx.lineTo(size * 0.28, size * 0.28);
+        targetCtx.lineTo(0, size);
+        targetCtx.lineTo(-size * 0.28, size * 0.28);
+        targetCtx.lineTo(-size, 0);
+        targetCtx.lineTo(-size * 0.28, -size * 0.28);
+        targetCtx.closePath();
+        targetCtx.fill();
+        targetCtx.restore();
+      }
+
+      function drawPillFace(targetCtx, face, r) {
+        const eyeY = r * 0.1;
+        const eyeX = r * 0.28;
+        const ew = Math.max(1.6, r * 0.09);
+        targetCtx.strokeStyle = '#0f172a';
+        targetCtx.fillStyle = '#0f172a';
+        targetCtx.lineCap = 'round';
+        targetCtx.lineJoin = 'round';
+        targetCtx.lineWidth = Math.max(1.6, r * 0.065);
+
+        if (face === 'sleepy') {
+          [-1, 1].forEach((s) => {
+            targetCtx.beginPath();
+            targetCtx.moveTo(s * eyeX - ew, eyeY);
+            targetCtx.lineTo(s * eyeX + ew, eyeY);
+            targetCtx.stroke();
+          });
+          targetCtx.beginPath();
+          targetCtx.arc(0, eyeY + r * 0.11, r * 0.1, 0.1 * Math.PI, 0.9 * Math.PI);
+          targetCtx.stroke();
+        } else if (face === 'wink') {
+          targetCtx.beginPath();
+          targetCtx.moveTo(-eyeX - ew, eyeY - ew * 0.7);
+          targetCtx.lineTo(-eyeX + ew * 0.6, eyeY);
+          targetCtx.lineTo(-eyeX - ew, eyeY + ew * 0.7);
+          targetCtx.stroke();
+          targetCtx.beginPath();
+          targetCtx.arc(eyeX, eyeY, ew, 0, Math.PI * 2);
+          targetCtx.fill();
+          targetCtx.beginPath();
+          targetCtx.arc(0, eyeY + r * 0.12, r * 0.13, 0.15 * Math.PI, 0.85 * Math.PI);
+          targetCtx.stroke();
+        } else if (face === 'happy' || face === 'starry') {
+          [-1, 1].forEach((s) => {
+            targetCtx.beginPath();
+            targetCtx.arc(s * eyeX, eyeY + ew * 0.4, ew * 1.1, Math.PI * 1.15, Math.PI * 1.85);
+            targetCtx.stroke();
+          });
+          targetCtx.beginPath();
+          targetCtx.arc(0, eyeY + r * 0.1, r * 0.17, 0, Math.PI);
+          targetCtx.fillStyle = '#e11d48';
+          targetCtx.fill();
+        } else if (face === 'curious') {
+          targetCtx.beginPath();
+          targetCtx.arc(-eyeX, eyeY, ew * 1.15, 0, Math.PI * 2);
+          targetCtx.arc(eyeX, eyeY, ew * 1.15, 0, Math.PI * 2);
+          targetCtx.fill();
+          targetCtx.fillStyle = '#ffffff';
+          targetCtx.beginPath();
+          targetCtx.arc(-eyeX - ew * 0.3, eyeY - ew * 0.3, ew * 0.35, 0, Math.PI * 2);
+          targetCtx.arc(eyeX - ew * 0.3, eyeY - ew * 0.3, ew * 0.35, 0, Math.PI * 2);
+          targetCtx.fill();
+          targetCtx.fillStyle = '#0f172a';
+          targetCtx.beginPath();
+          targetCtx.arc(0, eyeY + r * 0.18, r * 0.085, 0, Math.PI * 2);
+          targetCtx.fill();
+        } else if (face === 'chill' || face === 'proud') {
+          [-1, 1].forEach((s) => {
+            targetCtx.beginPath();
+            targetCtx.arc(s * eyeX, eyeY - ew * 0.2, ew * 1.1, 0.15 * Math.PI, 0.85 * Math.PI);
+            targetCtx.stroke();
+          });
+          targetCtx.beginPath();
+          targetCtx.arc(0, eyeY + r * 0.12, r * 0.15, 0.15 * Math.PI, 0.85 * Math.PI);
+          targetCtx.stroke();
+        } else if (face === 'fierce') {
+          targetCtx.beginPath();
+          targetCtx.moveTo(-eyeX - ew, eyeY - ew * 0.9);
+          targetCtx.lineTo(-eyeX + ew, eyeY - ew * 0.1);
+          targetCtx.moveTo(eyeX + ew, eyeY - ew * 0.9);
+          targetCtx.lineTo(eyeX - ew, eyeY - ew * 0.1);
+          targetCtx.stroke();
+          targetCtx.beginPath();
+          targetCtx.arc(-eyeX, eyeY + ew * 0.5, ew * 0.85, 0, Math.PI * 2);
+          targetCtx.arc(eyeX, eyeY + ew * 0.5, ew * 0.85, 0, Math.PI * 2);
+          targetCtx.fill();
+          targetCtx.beginPath();
+          targetCtx.arc(0, eyeY + r * 0.15, r * 0.14, 0.1 * Math.PI, 0.9 * Math.PI);
+          targetCtx.stroke();
+        } else if (face === 'cool') {
+          targetCtx.fillStyle = '#0f172a';
+          const gw = r * 0.32;
+          const gh = r * 0.17;
+          targetCtx.fillRect(-eyeX - gw / 2, eyeY - gh / 2, gw, gh);
+          targetCtx.fillRect(eyeX - gw / 2, eyeY - gh / 2, gw, gh);
+          targetCtx.beginPath();
+          targetCtx.moveTo(-eyeX + gw / 2, eyeY);
+          targetCtx.lineTo(eyeX - gw / 2, eyeY);
+          targetCtx.stroke();
+          targetCtx.beginPath();
+          targetCtx.arc(0, eyeY + r * 0.18, r * 0.14, 0.15 * Math.PI, 0.8 * Math.PI);
+          targetCtx.stroke();
+        } else if (face === 'king') {
+          [-1, 1].forEach((s) => {
+            targetCtx.beginPath();
+            targetCtx.arc(s * eyeX, eyeY, ew * 1.15, 0, Math.PI * 2);
+            targetCtx.fill();
+            targetCtx.fillStyle = '#ffffff';
+            targetCtx.beginPath();
+            targetCtx.arc(s * eyeX - ew * 0.3, eyeY - ew * 0.3, ew * 0.4, 0, Math.PI * 2);
+            targetCtx.fill();
+            targetCtx.fillStyle = '#0f172a';
+          });
+          targetCtx.beginPath();
+          targetCtx.arc(0, eyeY + r * 0.14, r * 0.18, 0.1 * Math.PI, 0.9 * Math.PI);
+          targetCtx.stroke();
+        } else {
+          targetCtx.beginPath();
+          targetCtx.arc(-eyeX, eyeY, ew, 0, Math.PI * 2);
+          targetCtx.arc(eyeX, eyeY, ew, 0, Math.PI * 2);
+          targetCtx.fill();
+          targetCtx.fillStyle = 'rgba(244, 63, 94, 0.5)';
+          targetCtx.beginPath();
+          targetCtx.arc(-eyeX * 1.35, eyeY + r * 0.14, ew * 1.25, 0, Math.PI * 2);
+          targetCtx.arc(eyeX * 1.35, eyeY + r * 0.14, ew * 1.25, 0, Math.PI * 2);
+          targetCtx.fill();
+          targetCtx.beginPath();
+          targetCtx.arc(0, eyeY + r * 0.12, r * 0.13, 0.15 * Math.PI, 0.85 * Math.PI);
+          targetCtx.stroke();
+        }
+      }
+
+      function drawPillGraphic(targetCtx, tier, x, y, r, angle = 0, scale = 1) {
+        const info = TIERS[tier];
+        targetCtx.save();
+        targetCtx.translate(x, y);
+        targetCtx.rotate(angle);
+        targetCtx.scale(scale, scale);
+
+        if (tier >= 8) {
+          targetCtx.beginPath();
+          targetCtx.arc(0, 0, r + 3, 0, Math.PI * 2);
+          targetCtx.strokeStyle = tier === 10 ? 'rgba(250, 204, 21, 0.9)' : 'rgba(253, 224, 71, 0.55)';
+          targetCtx.lineWidth = tier === 10 ? 3.5 : 2.5;
+          targetCtx.stroke();
+        }
+
+        const grad = targetCtx.createRadialGradient(-r * 0.3, -r * 0.32, r * 0.08, 0, 0, r);
+        grad.addColorStop(0, info.c1);
+        grad.addColorStop(0.55, info.c2);
+        grad.addColorStop(1, info.stroke);
+
+        targetCtx.beginPath();
+        targetCtx.arc(0, 0, r, 0, Math.PI * 2);
+        targetCtx.fillStyle = grad;
+        targetCtx.fill();
+
+        targetCtx.save();
+        targetCtx.beginPath();
+        targetCtx.arc(0, 0, r, 0, Math.PI * 2);
+        targetCtx.clip();
+
+        if (info.style === 'scored') {
+          targetCtx.beginPath();
+          targetCtx.arc(0, 0, r * 0.78, 0, Math.PI * 2);
+          targetCtx.strokeStyle = 'rgba(255,255,255,0.65)';
+          targetCtx.lineWidth = 2;
+          targetCtx.stroke();
+          targetCtx.beginPath();
+          targetCtx.moveTo(-r * 0.65, -r * 0.35);
+          targetCtx.lineTo(r * 0.65, -r * 0.35);
+          targetCtx.strokeStyle = '#065f46';
+          targetCtx.lineWidth = Math.max(2, r * 0.13);
+          targetCtx.stroke();
+        } else if (info.style === 'speckle') {
+          targetCtx.fillStyle = '#ffffff';
+          [[-0.48, -0.35], [0.45, -0.4], [-0.4, 0.48], [0.46, 0.38], [0, -0.58]].forEach(([dx, dy]) => {
+            targetCtx.beginPath();
+            targetCtx.arc(r * dx, r * dy, r * 0.09, 0, Math.PI * 2);
+            targetCtx.fill();
+          });
+        } else if (info.style === 'fizz') {
+          targetCtx.beginPath();
+          targetCtx.arc(0, 0, r * 0.8, 0, Math.PI * 2);
+          targetCtx.strokeStyle = 'rgba(255,255,255,0.8)';
+          targetCtx.lineWidth = 2.5;
+          targetCtx.setLineDash([4, 4]);
+          targetCtx.stroke();
+          targetCtx.setLineDash([]);
+        } else if (info.style === 'capsule') {
+          targetCtx.fillStyle = '#ffffff';
+          targetCtx.fillRect(-r, -r, r * 2, r * 0.94);
+          targetCtx.fillStyle = '#0369a1';
+          targetCtx.fillRect(-r, -r * 0.08, r * 2, r * 0.14);
+        } else if (info.style === 'gelcap') {
+          targetCtx.beginPath();
+          targetCtx.arc(0, 0, r * 0.72, 0, Math.PI * 2);
+          targetCtx.fillStyle = 'rgba(233, 213, 255, 0.3)';
+          targetCtx.fill();
+          targetCtx.strokeStyle = 'rgba(255,255,255,0.8)';
+          targetCtx.lineWidth = r * 0.08;
+          targetCtx.stroke();
+        } else if (info.style === 'cplus') {
+          targetCtx.fillStyle = 'rgba(255,255,255,0.88)';
+          const pw = r * 0.16;
+          const pl = r * 0.44;
+          targetCtx.fillRect(-pw / 2, -r * 0.56 - pl / 2, pw, pl);
+          targetCtx.fillRect(-pl / 2, -r * 0.56 - pw / 2, pl, pw);
+        } else if (info.style === 'crystal') {
+          targetCtx.rotate(-Math.PI / 4);
+          targetCtx.fillStyle = '#fff1f2';
+          targetCtx.fillRect(-r * 1.4, -r * 1.4, r * 2.8, r * 1.32);
+          targetCtx.fillStyle = '#be123c';
+          targetCtx.fillRect(-r * 1.4, -r * 0.05, r * 2.8, r * 0.1);
+          targetCtx.rotate(Math.PI / 4);
+          drawSparkleStar(targetCtx, r * 0.46, -r * 0.46, r * 0.16, '#ffffff');
+          drawSparkleStar(targetCtx, -r * 0.48, r * 0.42, r * 0.12, '#fecdd3');
+        } else if (info.style === 'herbal') {
+          targetCtx.strokeStyle = 'rgba(255,255,255,0.65)';
+          targetCtx.lineWidth = 3;
+          targetCtx.beginPath();
+          targetCtx.arc(0, 0, r * 0.82, 0, Math.PI * 2);
+          targetCtx.stroke();
+          targetCtx.fillStyle = '#dcfce7';
+          targetCtx.beginPath();
+          targetCtx.ellipse(-r * 0.15, -r * 0.54, r * 0.2, r * 0.1, -0.5, 0, Math.PI * 2);
+          targetCtx.ellipse(r * 0.15, -r * 0.54, r * 0.2, r * 0.1, 0.5, 0, Math.PI * 2);
+          targetCtx.fill();
+          drawSparkleStar(targetCtx, 0, -r * 0.65, r * 0.13, '#fef08a');
+        } else if (info.style === 'gold') {
+          const mg = targetCtx.createLinearGradient(-r, -r, r, r);
+          mg.addColorStop(0, '#fef9c3');
+          mg.addColorStop(0.5, '#facc15');
+          mg.addColorStop(1, '#b45309');
+          targetCtx.fillStyle = mg;
+          targetCtx.fillRect(-r, -r, r * 2, r * 2);
+          targetCtx.beginPath();
+          targetCtx.arc(0, 0, r * 0.84, 0, Math.PI * 2);
+          targetCtx.strokeStyle = 'rgba(255,255,255,0.85)';
+          targetCtx.lineWidth = 3;
+          targetCtx.setLineDash([7, 4]);
+          targetCtx.stroke();
+          targetCtx.setLineDash([]);
+          drawSparkleStar(targetCtx, -r * 0.52, -r * 0.45, r * 0.16, '#ffffff');
+          drawSparkleStar(targetCtx, r * 0.5, -r * 0.4, r * 0.14, '#ffffff');
+        } else if (info.style === 'aurora') {
+          targetCtx.rotate(-Math.PI / 6);
+          targetCtx.fillStyle = '#67e8f9';
+          targetCtx.fillRect(-r * 1.4, -r * 1.4, r * 2.8, r * 0.9);
+          targetCtx.fillStyle = '#fde047';
+          targetCtx.fillRect(-r * 1.4, -r * 0.5, r * 2.8, r * 0.9);
+          targetCtx.fillStyle = '#f472b6';
+          targetCtx.fillRect(-r * 1.4, r * 0.4, r * 2.8, r * 1.0);
+          targetCtx.rotate(Math.PI / 6);
+          targetCtx.fillStyle = 'rgba(255,255,255,0.6)';
+          targetCtx.fillRect(-r, -r * 0.06, r * 2, r * 0.12);
+          drawSparkleStar(targetCtx, -r * 0.52, -r * 0.46, r * 0.17, '#ffffff');
+          drawSparkleStar(targetCtx, r * 0.52, r * 0.44, r * 0.15, '#fef08a');
+        } else if (info.style === 'mega') {
+          const cg = targetCtx.createRadialGradient(0, 0, r * 0.1, 0, 0, r);
+          cg.addColorStop(0, '#a5b4fc');
+          cg.addColorStop(0.55, '#4f46e5');
+          cg.addColorStop(1, '#1e1b4b');
+          targetCtx.fillStyle = cg;
+          targetCtx.fillRect(-r, -r, r * 2, r * 2);
+
+          targetCtx.strokeStyle = 'rgba(250, 204, 21, 0.35)';
+          targetCtx.lineWidth = r * 0.08;
+          for (let k = 0; k < 8; k++) {
+            const ang = (Math.PI / 4) * k;
+            targetCtx.beginPath();
+            targetCtx.moveTo(0, 0);
+            targetCtx.lineTo(Math.cos(ang) * r, Math.sin(ang) * r);
+            targetCtx.stroke();
+          }
+
+          targetCtx.fillStyle = '#facc15';
+          targetCtx.beginPath();
+          targetCtx.moveTo(-r * 0.32, -r * 0.38);
+          targetCtx.lineTo(-r * 0.38, -r * 0.72);
+          targetCtx.lineTo(-r * 0.12, -r * 0.54);
+          targetCtx.lineTo(0, -r * 0.8);
+          targetCtx.lineTo(r * 0.12, -r * 0.54);
+          targetCtx.lineTo(r * 0.38, -r * 0.72);
+          targetCtx.lineTo(r * 0.32, -r * 0.38);
+          targetCtx.closePath();
+          targetCtx.fill();
+
+          targetCtx.fillStyle = '#f43f5e';
+          targetCtx.beginPath();
+          targetCtx.arc(0, -r * 0.52, r * 0.07, 0, Math.PI * 2);
+          targetCtx.fill();
+
+          drawSparkleStar(targetCtx, -r * 0.56, -r * 0.35, r * 0.15, '#fef08a');
+          drawSparkleStar(targetCtx, r * 0.56, -r * 0.35, r * 0.15, '#fef08a');
+          drawSparkleStar(targetCtx, 0, r * 0.62, r * 0.13, '#ffffff');
+        }
+        targetCtx.restore();
+
+        targetCtx.beginPath();
+        targetCtx.arc(0, 0, r - 1.2, 0, Math.PI * 2);
+        targetCtx.lineWidth = Math.max(2.2, r * 0.065);
+        targetCtx.strokeStyle = info.stroke;
+        targetCtx.stroke();
+
+        targetCtx.beginPath();
+        targetCtx.ellipse(-r * 0.32, -r * 0.36, r * 0.26, r * 0.11, -Math.PI / 4, 0, Math.PI * 2);
+        targetCtx.fillStyle = 'rgba(255,255,255,0.68)';
+        targetCtx.fill();
+
+        drawPillFace(targetCtx, info.face, r);
+
+        targetCtx.restore();
+      }
+
+      function renderNextPreview() {
+        const w = nextCanvas.width;
+        const h = nextCanvas.height;
+        nextCtx.clearRect(0, 0, w, h);
+        drawPillGraphic(nextCtx, nextTier, w / 2, h / 2, 24, 0, 1);
+        nextPillName.textContent = TIERS[nextTier].name;
+      }
+
+      function renderEvolutionUI() {
+        evoStrip.innerHTML = '';
+        TIERS.forEach((t, idx) => {
+          const cell = document.createElement('div');
+          cell.className = 'flex items-center justify-center';
+          const mini = document.createElement('canvas');
+          mini.width = 56;
+          mini.height = 56;
+          mini.className = 'w-6 h-6 sm:w-7 sm:h-7 max-w-full';
+          drawPillGraphic(mini.getContext('2d'), idx, 28, 28, 22, 0, 1);
+          cell.appendChild(mini);
+          evoStrip.appendChild(cell);
+        });
+
+        evoGrid.innerHTML = '';
+        TIERS.forEach((t, idx) => {
+          const card = document.createElement('div');
+          card.className = 'bg-sky-50 border border-sky-200 rounded-2xl p-2.5 flex flex-col items-center text-center';
+          const c = document.createElement('canvas');
+          c.width = 56;
+          c.height = 56;
+          c.className = 'w-12 h-12 mb-1';
+          drawPillGraphic(c.getContext('2d'), idx, 28, 28, 22, 0, 1);
+
+          const label = document.createElement('div');
+          label.className = 'text-xs font-extrabold text-slate-800';
+          label.textContent = `${idx + 1}. ${t.name}`;
+
+          const pts = document.createElement('div');
+          pts.className = 'text-[10px] font-bold text-sky-600';
+          pts.textContent = `+${t.score}점`;
+
+          card.append(c, label, pts);
+          evoGrid.appendChild(card);
+        });
+      }
+
+      function renderSkillGuideModal() {
+        skillGuideList.innerHTML = '';
+        SKILL_ORDER.forEach((skillId) => {
+          const s = SKILL_CATALOG[skillId];
+          const card = document.createElement('div');
+          card.className = `rounded-2xl p-3 border ${
+            s.special ? 'bg-amber-50 border-amber-300' : 'bg-violet-50/70 border-violet-200'
+          }`;
+
+          const top = document.createElement('div');
+          top.className = 'flex items-center gap-3';
+          top.innerHTML = `
+            <div class="w-11 h-11 p-1.5 rounded-2xl bg-gradient-to-br ${s.color} text-white flex items-center justify-center shrink-0 shadow">${SKILL_SVGS[skillId] || s.icon}</div>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-game text-base text-slate-900">${s.name}</span>
+                <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full shrink-0 ${
+                  s.special ? 'bg-amber-400 text-slate-950' : 'bg-violet-200/80 text-violet-900'
+                }">${s.special ? 'SPECIAL 4%' : '일반 16%'}</span>
+              </div>
+              <p class="text-[11px] font-bold text-slate-600 mt-0.5 leading-snug">${s.desc}</p>
+            </div>
+          `;
+          card.appendChild(top);
+
+          if (s.rows && s.rows.length > 0) {
+            const table = document.createElement('div');
+            table.className = 'mt-2 pt-2 border-t border-amber-200/80 space-y-1.5';
+            s.rows.forEach((row) => {
+              const line = document.createElement('div');
+              line.className = 'flex items-center justify-between gap-2 bg-white/85 rounded-xl px-2.5 py-1 border border-amber-200/60 text-[11px] font-bold';
+
+              const left = document.createElement('div');
+              left.className = 'flex items-center gap-1.5 shrink-0 text-slate-800 font-extrabold';
+
+              if (typeof row.tier === 'number') {
+                const mc = document.createElement('canvas');
+                mc.width = 44;
+                mc.height = 44;
+                mc.className = 'w-5 h-5 shrink-0';
+                drawPillGraphic(mc.getContext('2d'), row.tier, 22, 22, 18, 0, 1);
+                left.appendChild(mc);
+
+                if (typeof row.tier2 === 'number') {
+                  const slash = document.createElement('span');
+                  slash.textContent = '/';
+                  slash.className = 'text-slate-400 text-[10px]';
+                  left.appendChild(slash);
+                  const mc2 = document.createElement('canvas');
+                  mc2.width = 44;
+                  mc2.height = 44;
+                  mc2.className = 'w-5 h-5 shrink-0';
+                  drawPillGraphic(mc2.getContext('2d'), row.tier2, 22, 22, 18, 0, 1);
+                  left.appendChild(mc2);
+                }
+
+                const cnt = document.createElement('span');
+                cnt.className = 'text-amber-600';
+                cnt.textContent = row.count;
+                left.appendChild(cnt);
+              } else {
+                left.textContent = row.label;
+              }
+
+              const right = document.createElement('span');
+              right.className = 'text-slate-700 text-right';
+              right.textContent = row.reward;
+
+              line.append(left, right);
+              table.appendChild(line);
+            });
+            card.appendChild(table);
+          }
+
+          skillGuideList.appendChild(card);
+        });
+      }
+
+      function resizeCanvas() {
+        const rect = canvasWrap.getBoundingClientRect();
+        const maxW = Math.max(220, rect.width - 4);
+        const maxH = Math.max(260, rect.height - 4);
+        const aspect = GAME_W / GAME_H;
+
+        let displayW = maxW;
+        let displayH = displayW / aspect;
+        if (displayH > maxH) {
+          displayH = maxH;
+          displayW = displayH * aspect;
+        }
+
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.style.width = `${Math.floor(displayW)}px`;
+        canvas.style.height = `${Math.floor(displayH)}px`;
+        canvas.width = Math.floor(GAME_W * dpr);
+        canvas.height = Math.floor(GAME_H * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      function isModalOpen() {
+        return !nicknameModal.classList.contains('hidden') ||
+               !leaderboardModal.classList.contains('hidden') ||
+               !gameoverModal.classList.contains('hidden') ||
+               !evoModal.classList.contains('hidden') ||
+               !skillGuideModal.classList.contains('hidden') ||
+               !pachinkoModal.classList.contains('hidden') ||
+               !rouletteModal.classList.contains('hidden') ||
+               !capsuleModal.classList.contains('hidden') ||
+               !pouchModal.classList.contains('hidden') ||
+               !document.getElementById('settings-modal').classList.contains('hidden');
+      }
+
+      function clientToGameCoords(clientX, clientY) {
+        const rect = canvas.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) return { gx: GAME_W / 2, gy: GAME_H / 2 };
+        return {
+          gx: ((clientX - rect.left) / rect.width) * GAME_W,
+          gy: ((clientY - rect.top) / rect.height) * GAME_H
+        };
+      }
+
+      function updateAimFromClientX(clientX) {
+        const { gx } = clientToGameCoords(clientX, 0);
+        const r = TIERS[currentTier].r;
+        aimX = Math.max(r + 4, Math.min(GAME_W - r - 4, gx));
+      }
+
+      let isPointerDown = false;
+      canvas.addEventListener('pointerdown', (e) => {
+        if (isGameOver || isModalOpen()) return;
+        ensureAudio();
+        if (targetingMode) {
+          const { gx, gy } = clientToGameCoords(e.clientX, e.clientY);
+          handleTargetingTap(gx, gy);
+          return;
+        }
+        isPointerDown = true;
+        canvas.setPointerCapture(e.pointerId);
+        updateAimFromClientX(e.clientX);
+      });
+
+      canvas.addEventListener('pointermove', (e) => {
+        if (isGameOver || isModalOpen() || targetingMode) return;
+        if (isPointerDown || e.pointerType === 'mouse') {
+          updateAimFromClientX(e.clientX);
+        }
+      });
+
+      canvas.addEventListener('pointerup', (e) => {
+        if (!isPointerDown) return;
+        isPointerDown = false;
+        updateAimFromClientX(e.clientX);
+        dropFruit();
+      });
+
+      canvas.addEventListener('pointercancel', () => {
+        isPointerDown = false;
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (isGameOver || isModalOpen()) return;
+        const r = TIERS[currentTier].r;
+        if (e.key === 'ArrowLeft' || e.key === 'a') {
+          aimX = Math.max(r + 4, aimX - 18);
+        } else if (e.key === 'ArrowRight' || e.key === 'd') {
+          aimX = Math.min(GAME_W - r - 4, aimX + 18);
+        } else if (e.key === ' ' || e.key === 'ArrowDown' || e.key === 'Enter') {
+          e.preventDefault();
+          dropFruit();
+        }
+      });
+
+      function gameLoop(timestamp) {
+        if (!lastTime) lastTime = timestamp;
+        const dt = Math.min(0.033, (timestamp - lastTime) / 1000);
+        lastTime = timestamp;
+
+        const nowPerf = performance.now();
+
+        // Fever Countdown
+        if (nowPerf < feverUntil) {
+          const leftMs = feverUntil - nowPerf;
+          const pct = Math.max(0, Math.min(100, (leftMs / FEVER_DURATION) * 100));
+          feverTimeText.textContent = `${(leftMs / 1000).toFixed(1)}초`;
+          feverProgressBar.style.width = `${pct}%`;
+          if (feverBanner.classList.contains('hidden')) { feverBanner.classList.remove('hidden'); resizeCanvas(); }
+        } else if (feverActive) {
+          feverActive = false;
+          canvas.classList.remove('fever-active');
+          feverBanner.classList.add('hidden'); resizeCanvas();
+          showCenterSkillPopup({
+            emoji: '⏰',
+            title: '2배 피버 타임 종료!',
+            sub: '기본 점수 배율로 돌아왔습니다',
+            duration: 1600
+          });
+        }
+
+        // Spawn Buff Countdown
+        if (nowPerf < spawnBuffUntil) {
+          const leftMs = spawnBuffUntil - nowPerf;
+          const pct = Math.max(0, Math.min(100, (leftMs / spawnBuffDuration) * 100));
+          buffTimeText.textContent = `${(leftMs / 1000).toFixed(1)}초`;
+          buffProgressBar.style.width = `${pct}%`;
+          if (activeBuffBanner.classList.contains('hidden')) { activeBuffBanner.classList.remove('hidden'); resizeCanvas(); }
+        } else if (spawnBuffMode) {
+          const endedMode = spawnBuffMode;
+          spawnBuffMode = null;
+          activeBuffBanner.classList.add('hidden'); resizeCanvas();
+          showCenterSkillPopup({
+            emoji: '⏰',
+            title: endedMode === 'big' ? '대형 알약 소환 종료!' : '동일 알약 소환 종료!',
+            sub: '다시 랜덤 알약이 나옵니다',
+            duration: 1800
+          });
+        }
+
+        if (shakeFrames > 0) {
+          shakeFrames--;
+          shakeOffset = (shakeFrames % 2 === 0 ? 1 : -1) * (shakeFrames * 0.45);
+          canvas.style.transform = `translateX(${shakeOffset}px)`;
+        } else if (shakeOffset !== 0) {
+          shakeOffset = 0;
+          canvas.style.transform = 'none';
+        }
+
+        if (!isGameOver && !isModalOpen()) {
+          stepPhysics(dt);
+          processPendingMerges();
+
+          let anyAbove = false;
+          for (const b of fruits) {
+            if (nowPerf - b.createdAt < 1300) continue;
+            if (b.y - b.r < DANGER_Y) {
+              anyAbove = true;
+              break;
+            }
+          }
+
+          if (anyAbove) {
+            dangerTimer += dt;
+            if (dangerTimer >= 2.0) {
+              isGameOver = true;
+              finalScoreEl.textContent = score.toLocaleString();
+              gameoverBestScoreEl.textContent = `${bestScore.toLocaleString()}점`;
+
+              const gctx = gameoverBestPillCanvas.getContext('2d');
+              gctx.clearRect(0, 0, 64, 64);
+              drawPillGraphic(gctx, highestTierReached, 32, 32, 24, 0, 1);
+              gameoverBestPillName.textContent = `${highestTierReached + 1}단계 · ${TIERS[highestTierReached].name}`;
+
+              if (score > 0 && score >= bestScore) {
+                newBestBadge.classList.remove('hidden');
+              } else {
+                newBestBadge.classList.add('hidden');
+              }
+              gameoverModal.classList.remove('hidden');
+              gameoverModal.classList.add('flex');
+              playGameOverSound();
+              saveScoreToLeaderboard(playerNickname || '익명약사', score);
+            }
+          } else {
+            dangerTimer = Math.max(0, dangerTimer - dt * 2);
+          }
+        }
+
+        renderScene(timestamp);
+        rafId = requestAnimationFrame(gameLoop);
+      }
+
+      function renderScene(timestamp) {
+        ctx.clearRect(0, 0, GAME_W, GAME_H);
+
+        // Glass Medicine Jar Inner Reflections & Apothecary Measurement Ticks
+        ctx.save();
+        // Left & right glass shine streaks
+        const leftGlass = ctx.createLinearGradient(0, 0, 26, 0);
+        leftGlass.addColorStop(0, 'rgba(255, 255, 255, 0.55)');
+        leftGlass.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = leftGlass;
+        ctx.fillRect(4, 20, 22, GAME_H - 40);
+
+        const rightGlass = ctx.createLinearGradient(GAME_W - 20, 0, GAME_W, 0);
+        rightGlass.addColorStop(0, 'rgba(255, 255, 255, 0)');
+        rightGlass.addColorStop(1, 'rgba(255, 255, 255, 0.4)');
+        ctx.fillStyle = rightGlass;
+        ctx.fillRect(GAME_W - 20, 20, 16, GAME_H - 40);
+
+        // Subtle measurement ticks along left wall (100ml ~ 500ml)
+        ctx.strokeStyle = 'rgba(180, 120, 60, 0.22)';
+        ctx.fillStyle = 'rgba(180, 120, 60, 0.34)';
+        ctx.font = '700 9px Inter, sans-serif';
+        ctx.lineWidth = 1.5;
+        for (let m = 1; m <= 5; m++) {
+          const ty = GAME_H - m * 92;
+          ctx.beginPath();
+          ctx.moveTo(6, ty);
+          ctx.lineTo(18, ty);
+          ctx.stroke();
+          ctx.fillText(`${m * 100}ml`, 21, ty + 3);
+        }
+        ctx.restore();
+
+        const dangerAlpha = dangerTimer > 0.2
+          ? 0.45 + 0.5 * Math.abs(Math.sin(timestamp * 0.012))
+          : 0.38;
+        ctx.save();
+        ctx.beginPath();
+        ctx.setLineDash([8, 6]);
+        ctx.moveTo(8, DANGER_Y);
+        ctx.lineTo(GAME_W - 8, DANGER_Y);
+        ctx.lineWidth = dangerTimer > 0.2 ? 3 : 2;
+        ctx.strokeStyle = `rgba(244, 63, 94, ${dangerAlpha})`;
+        ctx.stroke();
+        ctx.restore();
+
+        if (!isGameOver && canDrop && !targetingMode) {
+          const r = TIERS[currentTier].r;
+          const clampedX = Math.max(r + 4, Math.min(GAME_W - r - 4, aimX));
+
+          ctx.save();
+          ctx.beginPath();
+          ctx.setLineDash([4, 6]);
+          ctx.moveTo(clampedX, DROP_Y + r);
+          ctx.lineTo(clampedX, GAME_H - 6);
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = 'rgba(14, 165, 233, 0.35)';
+          ctx.stroke();
+          ctx.restore();
+
+          // Cute Pharmacy Dropper Claw holding the pill
+          ctx.save();
+          ctx.strokeStyle = '#9a6534';
+          ctx.lineWidth = 3;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(clampedX, 0);
+          ctx.lineTo(clampedX, Math.max(4, DROP_Y - r - 5));
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.arc(clampedX, Math.max(8, DROP_Y - r), 8, Math.PI * 1.1, Math.PI * 1.9);
+          ctx.stroke();
+          ctx.restore();
+
+          drawPillGraphic(ctx, currentTier, clampedX, DROP_Y, r, 0, 1);
+        }
+
+        for (const b of fruits) {
+          drawPillGraphic(ctx, b.tier, b.x, b.y, b.r, b.angle, b.scale);
+        }
+
+        for (let i = beams.length - 1; i >= 0; i--) {
+          const bm = beams[i];
+          bm.alpha -= 0.045;
+          if (bm.alpha <= 0) {
+            beams.splice(i, 1);
+            continue;
+          }
+          ctx.save();
+          ctx.globalAlpha = bm.alpha;
+          ctx.beginPath();
+          ctx.moveTo(bm.x1, bm.y1);
+          ctx.lineTo(bm.x2, bm.y2);
+          ctx.lineWidth = 6 * bm.alpha;
+          ctx.strokeStyle = bm.color;
+          ctx.shadowColor = bm.color;
+          ctx.shadowBlur = 14;
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        for (let i = shockwaves.length - 1; i >= 0; i--) {
+          const sw = shockwaves[i];
+          sw.r += (sw.maxR - sw.r) * 0.22;
+          sw.alpha -= 0.04;
+          if (sw.alpha <= 0) {
+            shockwaves.splice(i, 1);
+            continue;
+          }
+          ctx.save();
+          ctx.globalAlpha = sw.alpha;
+          ctx.beginPath();
+          ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
+          ctx.lineWidth = sw.lw * sw.alpha;
+          ctx.strokeStyle = sw.color;
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += 0.1;
+          p.rot += 0.15;
+          p.alpha -= 0.025;
+          if (p.alpha <= 0) {
+            particles.splice(i, 1);
+            continue;
+          }
+          ctx.save();
+          ctx.globalAlpha = p.alpha;
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.fillStyle = p.color;
+          if (p.star) {
+            ctx.fillRect(-p.r, -p.r * 0.35, p.r * 2, p.r * 0.7);
+            ctx.fillRect(-p.r * 0.35, -p.r, p.r * 0.7, p.r * 2);
+          } else {
+            ctx.beginPath();
+            ctx.arc(0, 0, p.r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        for (let i = floatingTexts.length - 1; i >= 0; i--) {
+          const ft = floatingTexts[i];
+          ft.y += ft.vy;
+          ft.scale += (1 - ft.scale) * 0.18;
+          ft.alpha -= 0.019;
+          if (ft.alpha <= 0) {
+            floatingTexts.splice(i, 1);
+            continue;
+          }
+          ctx.save();
+          ctx.globalAlpha = Math.min(1, ft.alpha * 1.35);
+          ctx.translate(ft.x, ft.y);
+          ctx.scale(ft.scale, ft.scale);
+          ctx.font = `800 ${ft.fontSize}px 'Jua', Inter, sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.shadowColor = ft.glow;
+          ctx.shadowBlur = 12;
+          ctx.strokeStyle = ft.stroke;
+          ctx.lineWidth = Math.max(5, ft.fontSize * 0.22);
+          ctx.strokeText(ft.text, 0, 0);
+          ctx.fillStyle = ft.fill;
+          ctx.fillText(ft.text, 0, 0);
+          ctx.restore();
+        }
+      }
+
+      document.getElementById('pachinko-lever-btn').addEventListener('click', pullPachinkoLever);
+      document.querySelectorAll('.cap-btn').forEach((btn) => {
+        btn.addEventListener('click', () => pickGoldenCapsule(Number(btn.dataset.cap)));
+      });
+      pouchCanvas.addEventListener('click', cutMedicinePouch);
+      btnCutPouch.addEventListener('click', cutMedicinePouch);
+
+      const settingsModal = document.getElementById('settings-modal');
+      const toggleSoundBtn = document.getElementById('toggle-sound');
+      const toggleHapticBtn = document.getElementById('toggle-haptic');
+
+      function renderSettingsToggles() {
+        const soundOn = !isMuted;
+        toggleSoundBtn.setAttribute('aria-checked', String(soundOn));
+        toggleSoundBtn.className = `w-14 h-8 rounded-full p-1 transition-colors flex items-center shadow-inner ${soundOn ? 'bg-sky-500 justify-end' : 'bg-slate-300 justify-start'}`;
+
+        toggleHapticBtn.setAttribute('aria-checked', String(isHapticEnabled));
+        toggleHapticBtn.className = `w-14 h-8 rounded-full p-1 transition-colors flex items-center shadow-inner ${isHapticEnabled ? 'bg-sky-500 justify-end' : 'bg-slate-300 justify-start'}`;
+      }
+
+      document.getElementById('btn-settings').addEventListener('click', () => {
+        renderSettingsToggles();
+        settingsModal.classList.remove('hidden');
+        settingsModal.classList.add('flex');
+      });
+      const closeSettings = () => {
+        settingsModal.classList.add('hidden');
+        settingsModal.classList.remove('flex');
+      };
+      document.getElementById('btn-close-settings').addEventListener('click', closeSettings);
+      document.getElementById('btn-done-settings').addEventListener('click', closeSettings);
+
+      toggleSoundBtn.addEventListener('click', () => {
+        isMuted = !isMuted;
+        saveSettings();
+        renderSettingsToggles();
+        if (!isMuted) ensureAudio();
+      });
+
+      toggleHapticBtn.addEventListener('click', () => {
+        isHapticEnabled = !isHapticEnabled;
+        saveSettings();
+        renderSettingsToggles();
+        if (isHapticEnabled) triggerHaptic(18);
+      });
+
+      const inputAdminPin = document.getElementById('input-admin-pin');
+      const adminResetMsg = document.getElementById('admin-reset-msg');
+
+      document.getElementById('btn-admin-reset').addEventListener('click', async () => {
+        const pin = inputAdminPin.value.trim();
+        if (pin !== ADMIN_CONFIG.resetPin) {
+          adminResetMsg.textContent = '비밀번호가 올바르지 않습니다.';
+          adminResetMsg.className = 'text-[10px] font-bold text-rose-500 mt-1';
+          adminResetMsg.classList.remove('hidden');
+          return;
+        }
+
+        adminResetMsg.textContent = '초기화 진행 중...';
+        adminResetMsg.className = 'text-[10px] font-bold text-sky-600 mt-1';
+        adminResetMsg.classList.remove('hidden');
+
+        const dbUrl = (FIREBASE_CONFIG.databaseUrl || '').replace(/\/+$/, '');
+        if (dbUrl) {
+          try {
+            await fetch(`${dbUrl}/leaderboard.json`, { method: 'DELETE' });
+          } catch (e) {}
+        }
+
+        try {
+          localStorage.removeItem(STORAGE_KEY_LB);
+          localStorage.removeItem(STORAGE_KEY_BEST);
+        } catch (e) {}
+
+        bestScore = 0;
+        bestEl.textContent = '0';
+        cachedLeaderboard = [];
+        renderLiveLeaderboard();
+        inputAdminPin.value = '';
+        adminResetMsg.classList.add('hidden');
+        closeSettings();
+        showToast('🧹 리더보드가 모두 초기화되었습니다!');
+      });
+
+      document.getElementById('btn-restart-bottom').addEventListener('click', () => {
+        resetGame();
+        showToast('새 게임을 시작합니다!');
+      });
+
+      document.getElementById('btn-play-again').addEventListener('click', resetGame);
+
+      const openEvo = () => {
+        evoModal.classList.remove('hidden');
+        evoModal.classList.add('flex');
+      };
+      document.getElementById('btn-evo').addEventListener('click', openEvo);
+      document.getElementById('evo-footer').addEventListener('click', openEvo);
+      document.getElementById('btn-close-evo').addEventListener('click', () => {
+        evoModal.classList.add('hidden');
+        evoModal.classList.remove('flex');
+      });
+
+      document.getElementById('btn-skill-guide').addEventListener('click', () => {
+        skillGuideModal.classList.remove('hidden');
+        skillGuideModal.classList.add('flex');
+      });
+      document.getElementById('btn-close-skill-guide').addEventListener('click', () => {
+        skillGuideModal.classList.add('hidden');
+        skillGuideModal.classList.remove('flex');
+      });
+
+      document.getElementById('live-leaderboard-panel').addEventListener('click', openLeaderboardModal);
+      document.getElementById('mobile-lb-card').addEventListener('click', openLeaderboardModal);
+      document.getElementById('btn-gameover-lb').addEventListener('click', openLeaderboardModal);
+      document.getElementById('btn-refresh-lb').addEventListener('click', openLeaderboardModal);
+      document.getElementById('btn-close-lb').addEventListener('click', () => {
+        leaderboardModal.classList.add('hidden');
+        leaderboardModal.classList.remove('flex');
+      });
+
+      document.getElementById('btn-change-nick').addEventListener('click', () => {
+        inputNickname.value = playerNickname;
+        nicknameModal.classList.remove('hidden');
+        nicknameModal.classList.add('flex');
+      });
+
+      const submitNickname = () => {
+        setNickname(inputNickname.value);
+        nicknameModal.classList.add('hidden');
+        nicknameModal.classList.remove('flex');
+        ensureAudio();
+        showToast(`${playerNickname}님, 환영해요!`);
+      };
+      document.getElementById('btn-start-game').addEventListener('click', submitNickname);
+      inputNickname.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') submitNickname();
+      });
+
+      window.addEventListener('resize', resizeCanvas);
+      window.onload = () => {
+        resizeCanvas();
+        resetGame();
+        renderEvolutionUI();
+        renderSkillGuideModal();
+        refreshLeaderboardCache();
+        if (playerNickname) {
+          hudNickname.textContent = playerNickname;
+        } else {
+          nicknameModal.classList.remove('hidden');
+          nicknameModal.classList.add('flex');
+        }
+        if (rafId) cancelAnimationFrame(rafId);
+        rafId = requestAnimationFrame(gameLoop);
+      };
+    })();
+  </script>
+</body>
+</html>
